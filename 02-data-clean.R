@@ -4,6 +4,22 @@
 #these datasets include comp with with the HBLL hooks (13/0) - remove them
 sets <- readRDS("data-raw/jhook_sets.rds")
 samps <- readRDS("data-raw/jhook_samples.rds")
+setsall <- readeRDS("data-raw/jhook_sets_allspecies.rds")
+
+#get all species caught on just the j hook work
+d <- filter(setsall, survey_series_id == 48)
+glimpse(d)
+unique(d$year)
+d <- filter(d, !year %in% c(2022, 2004, 2019))
+
+#get the fishing event ids from the J hook work and then subset the database
+x <- filter(d, hook_desc == "J-HOOK")
+unique(x$year)
+unique(x$fishing_event_id)
+
+samps2 <- filter(d, fishing_event_id %in% c(unique(x$fishing_event_id)))
+saveRDS(samps2, "data-raw/jhook_setsall_clean.rds")
+
 
 
 #remove the hbll/dog comp work as that is in a different tech report
