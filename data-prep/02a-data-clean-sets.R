@@ -14,42 +14,54 @@ fall <- seq(39, 51, 1)
 
 # load data ---------------------------------------------------------------
 
-#sets <- readRDS("data-raw/dogfish_sets_getall.rds")
-
 sets <- readRDS("data-raw/jhook_sets_allinsidesurveys.rds")
-
 
 
 
 # fix 2004 soak times  --------
 #soak times are not in the this databse but are in the 2005 tech report
 
+sets <- sets |> mutate(time = format(sets$time_retrieved, "%H:%M:%S"))
 sets1 <- sets |> mutate(erase = ifelse(year == 2004 & survey_abbrev == "OTHER", "erase", "keep")) |> filter(erase == "keep") |> dplyr::select(-erase)
-species_common_name = unique(sets1$species_common_name)
-comp2004 <- sets |> filter(year == 2004 & survey_abbrev == "OTHER") |> filter(species_common_name == "north pacific spiny dogfish") |> dplyr::select(-species_common_name)
 
-test <- comp2004 |> dplyr::select(time_retrieved, grouping_desc, duration_min, latitude, longitude) |> distinct()
-test <- test |> dplyr::select(time_retrieved) |> mutate(time_retrieved = as.POSIXct(time_retrieved, format("%H:%M:%S"), tz = "UTC"))
-test <- test %>% arrange(time_retrieved)
-time <- format(test$time_retrieved, "%H:%M:%S")
+mock <- sets |> filter(year == 2004 & survey_abbrev == "OTHER") |> filter(species_common_name == "north pacific spiny dogfish") |> dplyr::select(-duration_min) |>  arrange(time_retrieved) |> filter(hook_desc == "J-HOOK") |> dplyr::select(-species_common_name, -catch_count) |> distinct()
 
+comp2004d <- sets |> filter(year == 2004 & survey_abbrev == "OTHER") |> filter(species_common_name == "north pacific spiny dogfish") |> dplyr::select(-duration_min) |>  arrange(time_retrieved)
+comp2004q <- sets |> filter(year == 2004 & survey_abbrev == "OTHER") |> filter(species_common_name == "quillback rockfish")|> dplyr::select(-duration_min) |>
+  arrange(time_retrieved)
+comp2004y <- sets |> filter(year == 2004 & survey_abbrev == "OTHER") |> filter(species_common_name == "yelloweye rockfish")|> dplyr::select(-duration_min) |>
+  arrange(time_retrieved)
+
+# comp2004d <- comp2004d |> dplyr::select(time_retrieved, grouping_desc, duration_min, latitude, longitude) |> distinct()
+# comp2004d <- comp2004d |> dplyr::select(time_retrieved) |> mutate(time_retrieved = as.POSIXct(time_retrieved, format("%H:%M:%S"), tz = "UTC"))
+# comp2004d <- comp2004d %>% arrange(time_retrieved)
+# comp2004d <- comp2004 |> mutate(time = format(comp2004d$time_retrieved, "%H:%M:%S"))
+time <- format(mock$time_retrieved, "%H:%M:%S")
 location <- c("Hornby Island", "Hornby Island", "Hornby Island", "Hornby Island", "Sinclair Bank", "Sinclair Bank", "Sinclair Bank", "Sinclair Bank", "Epsom Point", "Epsom Point", "Epsom Point", "Halibut Bank", "Halibut Bank", "Halibut Bank", "Halibut Bank", "Porlier Pass", "Porlier Pass", "Porlier Pass", "Porlier Pass", "Active Pass", "Active Pass", "Active Pass", "Northumberland Channel")
 depth <- c(1,2,3,4,4,3,2,1,4,2,1,3,3,4,2,4,3,1,2,5,4,5,NA)
 duration_min <- c(124, 144, 167, 121, 128, 178, 129, 130, 132, 179, 107, 126, 136, 132, 143, 139, 135, 131, 122, 128, 128, 96, 84)
-time = time
+#time = time
 
 comp <- data.frame(location, depth, duration_min, time)
 depthd <- data.frame(depth = c(1,2,3,4,5), depthm = c("0 - 55 m", "56 - 110 m", "111 - 165 m", "166 - 220 m", "> 220 m"))
 comp <- left_join(comp, depthd)
 comp <- comp |> mutate(grouping_desc = paste0("SoG Dogfish Site ", location, ", Depth Stratum ", depth, ": ", depthm))
 comp <- comp |> dplyr::select(grouping_desc, duration_min, time)
+comp$duration_min
 
-comp2004 <- comp2004 |> mutate(time = format(time_retrieved, "%H:%M:%S") ) |> dplyr::select(-duration_min)
-comp2004 <- left_join(comp2004, comp) |>
-  dplyr::select(-time)
 
-comp2004 <- purrr::map_dfr(species_common_name, ~ tibble(comp2004, species_common_name = .x))
-sets <- rbind(sets1, comp2004)
+#comp2004d <- comp2004d |> dplyr::select(grouping_desc, time, species_common_name, catch_count)
+
+onedf <- bind_rows(comp2004d, comp2004q) |>
+ bind_rows(comp2004y)
+onedf2 <- left_join(onedf, comp)
+onedf2$duration_min
+
+sets <- bind_rows(sets1, onedf2)
+
+test <- filter(sets, year == 2004 & survey_abbrev == "OTHER")
+unique(test$duration_min)
+test <- filter(test, species_common_name == "yelloweye rockfish")
 
 # QA/QC dates and depth--------------------------------
 # create a consistent grouping depth id
@@ -100,6 +112,8 @@ unique(sets$grouping_depth_id) # good
 sets |>
   filter(is.na(grouping_desc) == TRUE) # all depths are in there
 
+test <- filter(sets, year == 2004)
+unique(test$activity_desc)
 
 # QA/QC soak time  -----------------------------------------------------
 
@@ -133,6 +147,9 @@ sets |>
 
 #2005 was two hour soak so I am going to add that in
 sets <- sets |> mutate(duration_min_fixed = ifelse(is.na(duration_min) == TRUE, 2, duration_min))
+
+test <- filter(sets, year == 2004)
+unique(test$activity_desc)
 
 # Add grouping code for survey ---------------------------------------------
 
@@ -180,6 +197,10 @@ final <- final |>
 final <- final |>
   mutate(duration_min2 = ifelse(year %in% c(2005) & survey_abbrev == "DOG", 120, duration_min)) # safe to assume these are ~2 hours
 
+test <- filter(final, year == 2004)
+test$duration_min
+test$lglsp_hook_count
+
 x <- filter(final, is.na(duration_min2) == TRUE)
 
 final <- final |> mutate(cpue = catch_count / (lglsp_hook_count * duration_min2))
@@ -190,6 +211,21 @@ final <- filter(final, lglsp_hook_count != 0)
 final$offset_hksoak <- log(final$lglsp_hook_count * final$duration_min2) # nas created, thats ok
 final$offset <- log(final$lglsp_hook_count)
 final$log_botdepth <- log(final$depth_m)
+
+test <- filter(final, year == 2004)
+unique(test$activity_desc)
+
+
 saveRDS(final, "data-generated/dogfish_sets_cleaned_getall.rds")
 
+final <- readRDS("data-generated/dogfish_sets_cleaned_getall.rds")
+test <- filter(final, year == 2004 & activity_desc == "DOGFISH GEAR/TIMING COMPARISON SURVEYS")
+test$duration_min
 
+ggplot(test, aes(duration_min, catch_count)) + geom_point() +
+  facet_wrap(~species_common_name + activity_desc)
+ggplot(test, aes(offset_hksoak, catch_count)) + geom_point() +
+  facet_wrap(~species_common_name + activity_desc)
+range(test$offset_hksoak)
+test <- filter(test, species_common_name == "quillback rockfish")
+test$offset_hksoak

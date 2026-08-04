@@ -11,6 +11,11 @@ library(sdmTMB)
 
 final <- readRDS("data-generated/dogfish_sets_cleaned_getall.rds") #usability_code filters out the comparison sets
 
+test <- filter(final, year == 2004)
+unique(test$activity_desc)
+test$offset_hksoak
+#the 2024 jhook comp work is NA under survey lumped
+
 hbll <- filter(final, survey_lumped == "hbll" & survey_sep != "hbll comp") |>
   filter(survey_series_og %in% c(39, 40)) |>
   filter(usability_code  == 1)
@@ -42,6 +47,10 @@ ggplot(hbll) +
 # put cleaned hbll and dog back together-------------------------------------------------------
 
 final <- bind_rows(dog, hbll)
+
+test <- filter(final, year == 2004)
+unique(test$activity_desc)
+test$offset_hksoak
 
 final |>
   group_by(survey_lumped, year) |>
@@ -78,7 +87,12 @@ d <- sdmTMB::add_utm_columns(final,
 ) |>
   mutate(UTM.lon.m = UTM.lon * 1000, UTM.lat.m = UTM.lat * 1000)
 
-d <- d |> drop_na(survey_lumped)
+test <- filter(final, year == 2004)
+unique(test$activity_desc)
+test$offset_hksoak
+test$duration_min2
+
+#d <- d |> drop_na(survey_lumped)
 x <- filter(d, year == 2005)
 unique(x$survey_abbrev)
 saveRDS(d, "data-raw/wrangled-hbll-dog-sets.rds")
