@@ -39,6 +39,8 @@ d <- get_all_survey_samples(species = species, ssid = 48, include_event_info = T
 unique(d$survey_abbrev)
 saveRDS(d, "data-raw/jhook_samples.rds")
 
+dsamps <- get_all_survey_samples(species = species, ssid = c(48, 92), include_event_info = TRUE)
+saveRDS(dsamps, "data-raw/jhook_samples_alljhook.rds")
 
 # d <- get_all_survey_samples(species = species, ssid = c(48, 76), include_event_info = TRUE) #do I need this?
 # unique(d$survey_abbrev)
