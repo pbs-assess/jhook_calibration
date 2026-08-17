@@ -7,8 +7,9 @@ library(stringr)
 
 # offset with j hooks requires hooks and soak time as it was variable during the 2004 calibration, 3 hours for 1986 and 1989, and then 2 hours for the remainder
 
-#species <- "north pacific spiny dogfish"
-species = "yelloweye rockfish"
+
+#species = "yelloweye rockfish"
+species <- "north pacific spiny dogfish"
 #species = "quillback rockfish" #very few catches on j hooks across any of the years. be wary of results
 
 d <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") |> filter(reason_desc != "BIOLOGICAL SAMPLING")
@@ -118,7 +119,11 @@ m
 sanity(m)
 AIC(m)
 coef(m)
+
 exp(coef(m)) #odds
+exp(tidy(m, ran.pars = TRUE)$conf.low)
+exp(tidy(m, ran.pars = TRUE)$conf.high)
+
 arm::invlogit(coef(m)) #probability
 
 
@@ -126,8 +131,8 @@ arm::invlogit(coef(m)) #probability
 # all data, intercept only
 dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 3)
 final$fishing_event_id_f <- as.factor(final$fishing_event_id)
-final <- final |> mutate(catch_circle_p = catch_circle/exp(offset_circle)* 1000)
-final <- final |> mutate(catch_jhook_p = catch_jhook/exp(offset_jhook)* 1000)
+final <- final |> mutate(catch_circle_p = catch_circle/exp(offset_circle))
+final <- final |> mutate(catch_jhook_p = catch_jhook/exp(offset_jhook))
 weights = exp(final$offset)
 m <- sdmTMB(
   cbind(catch_circle_p, catch_jhook_p) ~ 1,
@@ -144,6 +149,12 @@ m
 sanity(m)
 AIC(m)
 coef(m)
+tidy(m, ran.pars = TRUE)
+
+exp(coef(m))
+exp(tidy(m, ran.pars = TRUE)$conf.low)
+exp(tidy(m, ran.pars = TRUE)$conf.high)
+
 arm::invlogit(coef(m))
 
 
@@ -162,7 +173,11 @@ m_only <- sdmTMB(
 )
 sanity(m_only)
 m_only
+tidy(m_only, ran.pars = TRUE)
+
 exp(coef(m_only))
+exp(tidy(m_only, ran.pars = TRUE)$conf.low)
+exp(tidy(m_only, ran.pars = TRUE)$conf.high)
 arm::invlogit(coef(m_only))
 
 # 2023
@@ -181,12 +196,16 @@ m_2023 <- sdmTMB(
 sanity(m_2023)
 m_2023
 arm::invlogit(coef(m_2023))
+
 exp(coef(m_2023))
+exp(tidy(m_2023, ran.pars = TRUE)$conf.low)
+exp(tidy(m_2023, ran.pars = TRUE)$conf.high)
+
 
 # only 2024
 only2024 <- final |> filter(year == 2024)
 dummy_mesh <- sdmTMB::make_mesh(only2024, c("UTM.lon", "UTM.lat"), n_knots = 3)
-m_only <- sdmTMB(
+m_2024 <- sdmTMB(
   cbind(catch_circle, catch_jhook) ~ 1,
   mesh = dummy_mesh,
   spatial = "off",
@@ -196,10 +215,16 @@ m_only <- sdmTMB(
   family = binomial(),
   control = sdmTMBcontrol(multiphase = FALSE)
 )
-sanity(m_only)
-m_only
-exp(coef(m_only))
-arm::invlogit(coef(m_only))
+sanity(m_2024)
+m_2024
+exp(coef(m_2024))
+tidy(m_2024, ran.pars = TRUE)
+
+exp(coef(m_2024))
+exp(tidy(m_2024, ran.pars = TRUE)$conf.low)
+exp(tidy(m_2024, ran.pars = TRUE)$conf.high)
+
+arm::invlogit(coef(m_2024))
 
 # years different?
 yeardiff <- sdmTMB(
@@ -229,6 +254,7 @@ location <- sdmTMB(
   family = binomial(),
   control = sdmTMBcontrol(multiphase = FALSE)
 )
+coef(location)
 
 
 
@@ -258,3 +284,9 @@ arm::invlogit(coef(m3))
 saveRDS(m2, "output/calibration_coeff_model_no2004.rds")
 #dogfish
 saveRDS(m2, "output/calibration_coeff_model_dogfish_alldataintonly.rds")
+
+
+#species <- data.frame(species = c("Yelloweye rockfish", "Quillback Rockfish", "Pacific Spiny Dogfish"))
+#q <- data.frame(col = c("rho (CI) 2004", "rho (CI) 2023", "rho (CI) 2024", "rho (CI) (all)"))
+#values <- data.frame(values = paste0(c(round(exp(coef(m)),2))), " (", exp(tidy(m, ran.pars = TRUE)$conf.low), ")")
+
