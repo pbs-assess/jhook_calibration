@@ -1,10 +1,12 @@
-saveRDS(m, "output/quillback_calibration_model.rds") #save ye, quillback and dogfish top model
-saveRDS(m, "output/quillback_calibration_model.rds") #save ye, quillback and dogfish top model
-saveRDS(m, "output/quillback_calibration_model.rds") #save ye, quillback and dogfish top model
 
-topm <- m #for yelloweye
-topm <- m #for quillback
-topm <- m #for dogfish
+#yelloweye
+myelloweye <- readRDS("output/calibration_coeff_model_no2004.rds")
+#dogfish
+mdog <- readRDS("output/calibration_coeff_model_dogfish_alldataintonly.rds")
+
+topm <- myelloweye #for yelloweye
+#topm <- m #for quillback NA not enough catches
+topm <- mdog #for dogfish
 
 # Plot random effect (station effect)
 # station_re <- as.list(m3$sd_report, what = "Estimate")$re_b_pars[, 1]

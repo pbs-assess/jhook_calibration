@@ -19,7 +19,7 @@ sets <- readRDS("data-raw/jhook_sets_allinsidesurveys.rds")
 
 
 # fix 2004 soak times  --------
-#soak times are not in the this databse but are in the 2005 tech report
+#soak times are not in the this database but are in the 2005 tech report
 
 sets <- sets |> mutate(time = format(sets$time_retrieved, "%H:%M:%S"))
 sets1 <- sets |> mutate(erase = ifelse(year == 2004 & survey_abbrev == "OTHER", "erase", "keep")) |> filter(erase == "keep") |> dplyr::select(-erase)
