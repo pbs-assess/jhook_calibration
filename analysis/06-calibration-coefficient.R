@@ -104,64 +104,55 @@ final <- sdmTMB::add_utm_columns(
 # all data, intercept only
 dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 3)
 final$fishing_event_id_f <- as.factor(final$fishing_event_id)
+final$year_f <- as.factor(final$year)
+
 m <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1,
+  cbind(catch_circle, catch_jhook) ~ 1 + (1|year_f) ,
   #cbind(catch_circle, catch_jhook) ~ 1 + (1|(fishing_event_id_f)), #spiny dogfish not enough data for the others
   mesh = dummy_mesh,
   spatial = "off",
   spatiotemporal = "off",
   data = final,
+
   offset = final$offset,
   family = binomial(),
+
   control = sdmTMBcontrol(multiphase = FALSE)
 )
 m
 sanity(m)
-AIC(m)
-coef(m)
-
-exp(coef(m)) #odds
-exp(tidy(m, ran.pars = TRUE)$conf.low)
-exp(tidy(m, ran.pars = TRUE)$conf.high)
-
-arm::invlogit(coef(m)) #probability
 
 
 #betabinomial test
-# all data, intercept only
 dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 3)
 final$fishing_event_id_f <- as.factor(final$fishing_event_id)
 final <- final |> mutate(catch_circle_p = catch_circle/exp(offset_circle))
 final <- final |> mutate(catch_jhook_p = catch_jhook/exp(offset_jhook))
 weights = exp(final$offset)
-m <- sdmTMB(
-  cbind(catch_circle_p, catch_jhook_p) ~ 1,
+
+mbb <- sdmTMB(
+  cbind(catch_circle_p, catch_jhook_p) ~ 1 ,
   #cbind(catch_circle, catch_jhook) ~ 1 + (1|(fishing_event_id_f)), #spiny dogfish not enough data for the others
   mesh = dummy_mesh,
   spatial = "off",
   spatiotemporal = "off",
   data = final,
+
   weights = weights,
   family = betabinomial(),
+
   control = sdmTMBcontrol(multiphase = FALSE)
 )
-m
-sanity(m)
-AIC(m)
-coef(m)
-tidy(m, ran.pars = TRUE)
-
-exp(coef(m))
-exp(tidy(m, ran.pars = TRUE)$conf.low)
-exp(tidy(m, ran.pars = TRUE)$conf.high)
-
-arm::invlogit(coef(m))
+mbb
+sanity(mbb) #didn't converge for quillback
+coef(mbb)
+tidy(mbb, ran.pars = TRUE)
 
 
 # only 2004
 only2004 <- final |> filter(year == 2004)
 dummy_mesh <- sdmTMB::make_mesh(only2004, c("UTM.lon", "UTM.lat"), n_knots = 3)
-m_only <- sdmTMB(
+m_2004 <- sdmTMB(
   cbind(catch_circle, catch_jhook) ~ 1,
   mesh = dummy_mesh,
   spatial = "off",
@@ -171,14 +162,13 @@ m_only <- sdmTMB(
   family = binomial(),
   control = sdmTMBcontrol(multiphase = FALSE)
 )
-sanity(m_only)
-m_only
-tidy(m_only, ran.pars = TRUE)
+sanity(m_2004)
+m_2004
+tidy(m_2004, ran.pars = TRUE)
 
-exp(coef(m_only))
-exp(tidy(m_only, ran.pars = TRUE)$conf.low)
-exp(tidy(m_only, ran.pars = TRUE)$conf.high)
-arm::invlogit(coef(m_only))
+exp(coef(m_2004))
+exp(tidy(m_2004, ran.pars = TRUE)$conf.low)
+exp(tidy(m_2004, ran.pars = TRUE)$conf.high)
 
 # 2023
 only2023 <- final |> filter(year == 2023)
@@ -195,7 +185,6 @@ m_2023 <- sdmTMB(
 )
 sanity(m_2023)
 m_2023
-arm::invlogit(coef(m_2023))
 
 exp(coef(m_2023))
 exp(tidy(m_2023, ran.pars = TRUE)$conf.low)
@@ -220,26 +209,6 @@ m_2024
 exp(coef(m_2024))
 tidy(m_2024, ran.pars = TRUE)
 
-exp(coef(m_2024))
-exp(tidy(m_2024, ran.pars = TRUE)$conf.low)
-exp(tidy(m_2024, ran.pars = TRUE)$conf.high)
-
-arm::invlogit(coef(m_2024))
-
-# years different?
-yeardiff <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 0 + as.factor(year),
-  mesh = dummy_mesh,
-  spatial = "off",
-  spatiotemporal = "off",
-  data = final,
-  offset = final$offset,
-  family = binomial(),
-  control = sdmTMBcontrol(multiphase = FALSE)
-)
-yeardiff
-
-
 #rm 2024 and include locations as a random effect
 no2024 <- filter(final, year != 2024)
 dummy_mesh <- sdmTMB::make_mesh(no2024, c("UTM.lon", "UTM.lat"), n_knots = 3)
@@ -257,36 +226,29 @@ location <- sdmTMB(
 coef(location)
 
 
-
-# Random effect by depth (grouped)
-final$depth_f <- as.factor(final$grouping_desc2)
-unique(final$year)
-m3 <- sdmTMB(
-  #cbind(catch_circle, catch_jhook) ~ 1 + (1|depth_f), #re_cov_pars large
-  cbind(catch_circle, catch_jhook) ~ 0 + depth_f,
-  mesh = dummy_mesh,
-  spatial = "off",
-  spatiotemporal = "off",
-  data = final,
-  offset = final$offset,
-  family = binomial(),
-  control = sdmTMBcontrol(multiphase = FALSE)
-)
-sanity(m3)
-tidy(m3, conf.int = TRUE)
-AIC(m3)
-coef(m3)
-
-exp(coef(m3))
-arm::invlogit(coef(m3))
-
 #yelloweye
 saveRDS(m2, "output/calibration_coeff_model_no2004.rds")
 #dogfish
 saveRDS(m2, "output/calibration_coeff_model_dogfish_alldataintonly.rds")
+#quillback
+saveRDS(m2, "output/calibration_coeff_model_dogfish_alldataintonly.rds")
 
+species <- data.frame(species = c("Yelloweye rockfish", "Quillback Rockfish", "Pacific Spiny Dogfish"))
+q <- data.frame(col = c("rho (CI) 2004", "rho (CI) 2023", "rho (CI) 2024", "rho (CI) (all)"))
+exp(coef(m_2004))
+exp(tidy(m_2004, ran.pars = TRUE)$conf.low)
+exp(tidy(m_2004, ran.pars = TRUE)$conf.high)
 
-#species <- data.frame(species = c("Yelloweye rockfish", "Quillback Rockfish", "Pacific Spiny Dogfish"))
-#q <- data.frame(col = c("rho (CI) 2004", "rho (CI) 2023", "rho (CI) 2024", "rho (CI) (all)"))
-#values <- data.frame(values = paste0(c(round(exp(coef(m)),2))), " (", exp(tidy(m, ran.pars = TRUE)$conf.low), ")")
+exp(coef(m_2023))
+exp(tidy(m_2023, ran.pars = TRUE)$conf.low)
+exp(tidy(m_2023, ran.pars = TRUE)$conf.high)
+
+exp(coef(m_2024))
+exp(tidy(m_2024, ran.pars = TRUE)$conf.low)
+exp(tidy(m_2024, ran.pars = TRUE)$conf.high)
+
+sanity(m)
+exp(coef(m))
+exp(tidy(m, ran.pars = TRUE)$conf.low)
+exp(tidy(m, ran.pars = TRUE)$conf.high)
 
