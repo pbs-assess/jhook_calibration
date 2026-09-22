@@ -9,7 +9,7 @@ library(stringr)
 
  species = "yelloweye rockfish"
 # species <- "north pacific spiny dogfish"
-# species <- "quillback rockfish" # very few catches on j hooks across any of the years. be wary of results
+ #species <- "quillback rockfish" # very few catches on j hooks across any of the years. be wary of results
 
 d <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") |> filter(reason_desc != "BIOLOGICAL SAMPLING")
 sort(unique(d$year))
@@ -67,8 +67,8 @@ comp_df <- lapply(unique(d$fishing_event_id), function(i) { # puts the fishing e
   arrange(year, fishing_event_id) %>%
   mutate(offset = offset_circle - offset_jhook)
 
-
-# Plot calibration data
+range(comp_df$offset)
+# Plot calibraoffset# Plot calibration data
 d |>
   filter(fishing_event_id %in% comp_df$fishing_event_id) %>%
   ggplot(aes(x = catch_count / offset, fill = survey_abbrev_hooks)) +
@@ -104,8 +104,7 @@ final$fishing_event_id_f <- as.factor(final$fishing_event_id)
 final$year_f <- as.factor(final$year)
 
 m <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1 + (1 | year_f),
-  # cbind(catch_circle, catch_jhook) ~ 1 + (1|(fishing_event_id_f)), #spiny dogfish not enough data for the others
+  cbind(catch_circle, catch_jhook) ~ 1, #spiny dogfish not enough data for the others
   mesh = dummy_mesh,
   spatial = "off",
   spatiotemporal = "off",
@@ -118,6 +117,23 @@ m
 sanity(m)
 tidy(m)
 n <- nrow(m$data)
+
+#intercept and random facotr
+mrandom <- sdmTMB(
+  cbind(catch_circle, catch_jhook) ~ 1 + (1 | year_f),
+  # cbind(catch_circle, catch_jhook) ~ 1 + (1|(fishing_event_id_f)), #spiny dogfish not enough data for the others
+  mesh = dummy_mesh,
+  spatial = "off",
+  spatiotemporal = "off",
+  data = final,
+  offset = final$offset,
+  family = binomial(),
+  control = sdmTMBcontrol(multiphase = FALSE)
+)
+mrandom
+sanity(mrandom)
+tidy(mrandom)
+n <- nrow(mrandom$data)
 
 # betabinomial test
 dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 3)
@@ -219,6 +235,8 @@ location <- sdmTMB(
 )
 coef(location)
 
+#save model
+saveRDS(m, paste0("output/calibration_model_", species, ".rds"))
 
 # save coeff
 saveRDS(tidy(m, ran.pars = TRUE), paste0("output/calibration_coeff_model_", species, ".rds"))
