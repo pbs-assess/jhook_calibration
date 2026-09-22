@@ -25,7 +25,7 @@ d <- filter(d, fishing_event_id %in% id_keep) |>
 sort(unique(d$year)) # get rid of 2004??
 
 # load model outputs
-coeffsy <- readRDS("output/calibration_coeff_model_yelloweye rockfish.rds")
+coeffsy <- readRDS("output/calibration_coeff_model_", species, ".rds")
 coeffsq <- readRDS("output/calibration_coeff_model_quillback rockfish.rds")
 my <- readRDS("output/calibration_model_yelloweye rockfish.rds")
 mq <- readRDS("output/calibration_model_quillback rockfish.rds")
