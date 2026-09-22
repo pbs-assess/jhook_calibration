@@ -66,37 +66,6 @@ sim_paired_sets <- function(model_fit, nsets, b0=b0) {
 
   coords_sim$catch_jhook <- coords_sim$catch_sim - coords_sim$catch_circle
 
-  #doesn't work? maybe because no spatial fields?
-  # coords_sim <- data.frame(
-  #   set_id = 1:nsets,
-  #   UTM.lat = runif(nsets, min = minx, max = maxx),
-  #   UTM.lon = runif(nsets, min = miny, max = maxy),
-  #
-  # catch_sim = sample(
-  #   x = my$data$catch_circle + my$data$catch_jhook,
-  #   size = nsets,
-  #   replace = TRUE
-  # ),
-  #
-  # offset = 0 )
-  #
-  # coords_sim <- coords_sim |> filter(catch_sim > 0)
-
-  #dummy_mesh_sim <- make_mesh(coords_sim, xy_cols = c("UTM.lat", "UTM.lon"), cutoff = 5)
-
-  # d_sim <- sdmTMB_simulate(
-  #   formula = ~ 1,
-  #   data = coords_sim,
-  #   mesh = dummy_mesh_sim, #no spatial fields
-  #   family = binomial(link = "logit"),
-  #   B = b_0,
-  #   N = coords_sim$catch_sim,
-  #   weights = coords_sim$catch_sim,
-  #   offset = coords_sim$offset,
-  #   sigma_O = 0,
-  #   range =10
-  # )
-
   d_sim <- coords_sim |>
    mutate(n_sets_target = nsets
            )
