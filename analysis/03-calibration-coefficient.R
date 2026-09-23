@@ -7,9 +7,9 @@ library(stringr)
 # offset with j hooks requires hooks and soak time as it was variable during the 2004 calibration, 3 hours for 1986 and 1989, and then 2 hours for the remainder
 
 
- species = "yelloweye rockfish"
-# species <- "north pacific spiny dogfish"
- #species <- "quillback rockfish" # very few catches on j hooks across any of the years. be wary of results
+#species = "yelloweye rockfish"
+species <- "north pacific spiny dogfish"
+#species <- "quillback rockfish" # very few catches on j hooks across any of the years. be wary of results
 
 d <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") |> filter(reason_desc != "BIOLOGICAL SAMPLING")
 sort(unique(d$year))
@@ -98,78 +98,57 @@ final <- sdmTMB::add_utm_columns(
 )
 
 
-# all data, intercept only
-dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 3)
-final$fishing_event_id_f <- as.factor(final$fishing_event_id)
-final$year_f <- as.factor(final$year)
+# # all data, intercept only
+# dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 3)
+# final$fishing_event_id_f <- as.factor(final$fishing_event_id)
+# final$year_f <- as.factor(final$year)
+#
+# m <- sdmTMB(
+#   cbind(catch_circle, catch_jhook) ~ 1, #spiny dogfish not enough data for the others
+#   mesh = dummy_mesh,
+#   spatial = "off",
+#   spatiotemporal = "off",
+#   data = final,
+#   offset = final$offset,
+#   family = binomial(), #quillback uses this
+#   #family = betabinomial(), #yelloweye converged
+#   control = sdmTMBcontrol(multiphase = FALSE)
+# )
+# m
+# sanity(m)
+# tidy(m)
+# sum(residuals(m, type = "pearson")^2, na.rm = TRUE) / df.residual(m) #underdispersed for the binomial model
 
-m <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1, #spiny dogfish not enough data for the others
-  mesh = dummy_mesh,
-  spatial = "off",
-  spatiotemporal = "off",
-  data = final,
-  offset = final$offset,
-  family = binomial(),
-  control = sdmTMBcontrol(multiphase = FALSE)
-)
-m
-sanity(m)
-tidy(m)
-n <- nrow(m$data)
-
-#intercept and random facotr
+#intercept and random factor
 mrandom <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1 + (1 | year_f),
-  # cbind(catch_circle, catch_jhook) ~ 1 + (1|(fishing_event_id_f)), #spiny dogfish not enough data for the others
+  cbind(catch_circle, catch_jhook) ~ 1 + (1 | year),
   mesh = dummy_mesh,
   spatial = "off",
   spatiotemporal = "off",
   data = final,
   offset = final$offset,
-  family = binomial(),
+  #family = binomial(), #quillback needs this
+  family = betabinomial(), #yelloweye, dogfish uses this
   control = sdmTMBcontrol(multiphase = FALSE)
 )
 mrandom
 sanity(mrandom)
 tidy(mrandom)
-n <- nrow(mrandom$data)
-
-# betabinomial test
-dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 3)
-final$fishing_event_id_f <- as.factor(final$fishing_event_id)
-final <- final |> mutate(catch_circle_p = catch_circle / exp(offset_circle))
-final <- final |> mutate(catch_jhook_p = catch_jhook / exp(offset_jhook))
-weights <- exp(final$offset)
-
-mbb <- sdmTMB(
-  cbind(catch_circle_p, catch_jhook_p) ~ 1,
-  # cbind(catch_circle, catch_jhook) ~ 1 + (1|(fishing_event_id_f)), #spiny dogfish not enough data for the others
-  mesh = dummy_mesh,
-  spatial = "off",
-  spatiotemporal = "off",
-  data = final,
-  weights = weights,
-  family = betabinomial(),
-  control = sdmTMBcontrol(multiphase = FALSE)
-)
-mbb
-sanity(mbb) # didn't converge for quillback
-coef(mbb)
-tidy(mbb, ran.pars = TRUE)
-
+exp(coef(mrandom))
+exp(tidy(mrandom, ran.pars = TRUE)$conf.low)
+exp(tidy(mrandom, ran.pars = TRUE)$conf.high)
 
 # only 2004
 only2004 <- final |> filter(year == 2004)
 dummy_mesh <- sdmTMB::make_mesh(only2004, c("UTM.lon", "UTM.lat"), n_knots = 3)
 m_2004 <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1,
+  cbind(catch_circle, catch_jhook) ~ 1, #+ (1 | fishing_event_id), #doesn't converge
   mesh = dummy_mesh,
   spatial = "off",
   spatiotemporal = "off",
   data = only2004,
   offset = only2004$offset,
-  family = binomial(),
+  family = betabinomial(),
   control = sdmTMBcontrol(multiphase = FALSE)
 )
 sanity(m_2004)
@@ -184,13 +163,14 @@ exp(tidy(m_2004, ran.pars = TRUE)$conf.high)
 only2023 <- final |> filter(year == 2023)
 dummy_mesh <- sdmTMB::make_mesh(only2023, c("UTM.lon", "UTM.lat"), n_knots = 3)
 m_2023 <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1,
+  cbind(catch_circle, catch_jhook) ~ 1, # + (1 | fishing_event_id),
   mesh = dummy_mesh,
   spatial = "off",
   spatiotemporal = "off",
   data = only2023,
   offset = only2023$offset,
-  family = binomial(),
+  family = betabinomial(), #yelloweye and dogfish
+  #family = binomial(), #quillback
   control = sdmTMBcontrol(multiphase = FALSE)
 )
 sanity(m_2023)
@@ -205,7 +185,7 @@ exp(tidy(m_2023, ran.pars = TRUE)$conf.high)
 only2024 <- final |> filter(year == 2024)
 dummy_mesh <- sdmTMB::make_mesh(only2024, c("UTM.lon", "UTM.lat"), n_knots = 3)
 m_2024 <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1,
+  cbind(catch_circle, catch_jhook) ~ 1, # + (1 | fishing_event_id),
   mesh = dummy_mesh,
   spatial = "off",
   spatiotemporal = "off",
@@ -220,6 +200,7 @@ exp(coef(m_2024))
 tidy(m_2024, ran.pars = TRUE)
 
 # rm 2024 and include locations as a random effect
+#should this be the top model??
 no2024 <- filter(final, year != 2024)
 dummy_mesh <- sdmTMB::make_mesh(no2024, c("UTM.lon", "UTM.lat"), n_knots = 3)
 no2024$location_f <- as.factor(no2024$location)
@@ -230,17 +211,29 @@ location <- sdmTMB(
   spatiotemporal = "off",
   data = no2024,
   offset = no2024$offset,
-  family = binomial(),
+  family = betabinomial(),
   control = sdmTMBcontrol(multiphase = FALSE)
 )
-coef(location)
+sanity(location)
+location
+exp(coef(location))
+tidy(location, ran.pars = TRUE)
+exp(coef(location))
+exp(tidy(location, ran.pars = TRUE)$conf.low)
+exp(tidy(location, ran.pars = TRUE)$conf.high)
 
 #save model
-saveRDS(m, paste0("output/calibration_model_", species, ".rds"))
+saveRDS(mrandom, paste0("output/calibration_model_", species, ".rds"))
 
 # save coeff
-saveRDS(tidy(m, ran.pars = TRUE), paste0("output/calibration_coeff_model_", species, ".rds"))
+saveRDS(tidy(mrandom, ran.pars = TRUE), paste0("output/calibration_coeff_model_", species, ".rds"))
 
+AIC(location)
+AIC(m_2023)
+AIC(m_2004)
+AIC(m_2023)
+AIC(m)
+AIC(mrandom)
 
 species <- data.frame(species = c("Yelloweye rockfish", "Quillback Rockfish", "Pacific Spiny Dogfish"))
 q <- data.frame(col = c("rho (CI) 2004", "rho (CI) 2023", "rho (CI) 2024", "rho (CI) (all)"))
@@ -256,7 +249,11 @@ exp(coef(m_2024))
 exp(tidy(m_2024, ran.pars = TRUE)$conf.low)
 exp(tidy(m_2024, ran.pars = TRUE)$conf.high)
 
-sanity(m)
-exp(coef(m))
-exp(tidy(m, ran.pars = TRUE)$conf.low)
-exp(tidy(m, ran.pars = TRUE)$conf.high)
+sanity(mrandom)
+exp(coef(mrandom))
+exp(tidy(mrandom, ran.pars = TRUE)$conf.low)
+exp(tidy(mrandom, ran.pars = TRUE)$conf.high)
+
+exp(coef(location))
+exp(tidy(location, ran.pars = TRUE)$conf.low)
+exp(tidy(location, ran.pars = TRUE)$conf.high)
