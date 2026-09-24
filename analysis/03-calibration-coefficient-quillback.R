@@ -4,9 +4,7 @@ library(tidyr)
 library(sdmTMB)
 library(stringr)
 
-# offset with j hooks requires hooks and soak time as it was variable during the 2004 calibration, 3 hours for 1986 and 1989, and then 2 hours for the remainder
-
-species <- "quillback rockfish" # very few catches on j hooks across any of the years. be wary of results
+species <- "quillback rockfish" # very few catches on j hooks across any of the years. be wary!!
 
 d <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") |> filter(reason_desc != "BIOLOGICAL SAMPLING")
 sort(unique(d$year))
@@ -22,11 +20,8 @@ id_keep <- d |>
 d <- filter(d, fishing_event_id %in% id_keep) |>
   arrange(year, fishing_event_id, survey_abbrev) |>
   drop_na(offset_hksoak) |>
-  dplyr::select(species_common_name, fishing_event_id, year, hooksize_desc, grouping_depth_id, catch_count, time_deployed, time_begin_retrieval, time_retrieved, lglsp_hook_count, latitude, longitude, depth_m, offset_hksoak, grouping_depth_id, grouping_desc, location) |>
-  mutate(month = lubridate::month(time_retrieved)) |>
-  mutate(survey_abbrev = ifelse(month == 8, "HBLL", "DOG")) |>
-  # mutate(offset = log(lglsp_hook_count)) #|>
-  mutate(offset = offset_hksoak)
+  dplyr::select(species_common_name, year, fishing_event_id, year, hooksize_desc, grouping_depth_id, catch_count, time_deployed, time_begin_retrieval, time_retrieved, lglsp_hook_count, latitude, longitude, depth_m, offset_hksoak, grouping_depth_id, grouping_desc, location) |>
+  mutate(offset = log(offset_hksoak*lglsp_hook_count))
 
 d <- d |> mutate(survey_abbrev_hooks = ifelse(hooksize_desc == "14/0", "dog_14/0", "dog_12/0"))
 d <- d |> mutate(
@@ -64,10 +59,6 @@ comp_df <- lapply(unique(d$fishing_event_id), function(i) { # puts the fishing e
   arrange(year, fishing_event_id) %>%
   mutate(offset = offset_circle - offset_jhook)
 
-range(comp_df$offset)
-
-#### Estimate calibration factors from comparative sets ----
-
 final <- sdmTMB::add_utm_columns(
   comp_df,
   ll_names = c("longitude", "latitude"),
@@ -75,138 +66,66 @@ final <- sdmTMB::add_utm_columns(
   utm_names = c("UTM.lat", "UTM.lon")
 )
 
-# only 2004
-only2004 <- final |> filter(year == 2004)
-dummy_mesh <- sdmTMB::make_mesh(only2004, c("UTM.lon", "UTM.lat"), n_knots = 3)
-m_2004 <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1, #+ (1 | fishing_event_id), #doesn't converge
-  mesh = dummy_mesh,
-  spatial = "off",
-  spatiotemporal = "off",
-  data = only2004,
-  offset = only2004$offset,
-  family = betabinomial(),
-  control = sdmTMBcontrol(multiphase = FALSE)
-)
-sanity(m_2004)
-m_2004
-tidy(m_2004, ran.pars = TRUE)
-
-exp(coef(m_2004))
-exp(tidy(m_2004, ran.pars = TRUE)$conf.low)
-exp(tidy(m_2004, ran.pars = TRUE)$conf.high)
-
-# 2023
-only2023 <- final |> filter(year == 2023)
-dummy_mesh <- sdmTMB::make_mesh(only2023, c("UTM.lon", "UTM.lat"), n_knots = 3)
-m_2023 <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1, # + (1 | fishing_event_id),
-  mesh = dummy_mesh,
-  spatial = "off",
-  spatiotemporal = "off",
-  data = only2023,
-  offset = only2023$offset,
-  family = binomial(),
-  control = sdmTMBcontrol(multiphase = FALSE)
-)
-sanity(m_2023)
-m_2023
-
-exp(coef(m_2023))
-exp(tidy(m_2023, ran.pars = TRUE)$conf.low)
-exp(tidy(m_2023, ran.pars = TRUE)$conf.high)
+final$fishing_event_id_f <- as.character(final$fishing_event_id)
 
 
-# only 2024
-only2024 <- final |> filter(year == 2024)
-dummy_mesh <- sdmTMB::make_mesh(only2024, c("UTM.lon", "UTM.lat"), n_knots = 3)
-m_2024 <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1, # + (1 | fishing_event_id),
-  mesh = dummy_mesh,
-  spatial = "off",
-  spatiotemporal = "off",
-  data = only2024,
-  offset = only2024$offset,
-  family = binomial(),
-  control = sdmTMBcontrol(multiphase = FALSE)
-)
-sanity(m_2024)
-m_2024
-exp(coef(m_2024))
-tidy(m_2024, ran.pars = TRUE)
+#### Estimate calibration factors from comparative sets ----
+#2004
+d2004 <- final |> filter(year == 2004)
+#NOTE only two sets have positive catches on the jhooks, all others are zero!
+#not possible to fit
 
-# rm 2024 and include locations as a random effect
-#should this be the top model??
-no2024 <- filter(final, year != 2024)
-dummy_mesh <- sdmTMB::make_mesh(no2024, c("UTM.lon", "UTM.lat"), n_knots = 3)
-no2024$location_f <- as.factor(no2024$location)
-location <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1 + (1 | location_f) + (1 | grouping_desc2),
-  mesh = dummy_mesh,
-  spatial = "off",
-  spatiotemporal = "off",
-  data = no2024,
-  offset = no2024$offset,
-  family = binomial(),
-  control = sdmTMBcontrol(multiphase = FALSE)
-)
-sanity(location)
-location
-tidy(location, ran.pars = TRUE)
-exp(coef(location))
-exp(tidy(location, ran.pars = TRUE)$conf.low)
-exp(tidy(location, ran.pars = TRUE)$conf.high)
+# 2023 models -------------------------------------------------------------
+d2023 <- final |> filter(year == 2023)
+#NA only one ser with a positive catch
 
-#intercept and random factor
-mrandom <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1 + (1 | year),
+# 2024 models -------------------------------------------------------------
+d2024 <- final |> filter(year == 2024)
+#all sets are zero on the Jhooks
+
+# all years ---------------------------------------------------------------
+#8 sets with catch on the circle hooks
+#2 sets with catches on the j hook and one of those didn't catch any on the circle hooks
+
+dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 3)
+m_all <- sdmTMB(
+  cbind(catch_circle, catch_jhook) ~ 1 ,
   mesh = dummy_mesh,
   spatial = "off",
   spatiotemporal = "off",
   data = final,
   offset = final$offset,
-  family = binomial(), #quillback needs this
+  family = binomial(),
   control = sdmTMBcontrol(multiphase = FALSE)
 )
-mrandom
-sanity(mrandom)
-tidy(mrandom)
-exp(coef(mrandom))
-exp(tidy(mrandom, ran.pars = TRUE)$conf.low)
-exp(tidy(mrandom, ran.pars = TRUE)$conf.high)
+sanity(m_all)
+tidy(m_all)
+exp(coef(m_all))
+exp(tidy(m_all, ran.pars = TRUE)$conf.low)
+exp(tidy(m_all, ran.pars = TRUE)$conf.high)
 
-#save model
-saveRDS(mrandom, paste0("output/calibration_model_", species, ".rds"))
+
+
+# save top models ---------------------------------------------------------
+
+saveRDS(m_all, paste0("output/calibration_model_", species, ".rds"))
 
 # save coeff
-saveRDS(tidy(mrandom, ran.pars = TRUE), paste0("output/calibration_coeff_model_", species, ".rds"))
+saveRDS(tidy(m_all, ran.pars = TRUE), paste0("output/calibration_coeff_model_", species, ".rds"))
 
-AIC(location)
-AIC(m_2023)
-AIC(m_2004)
-AIC(m_2023)
-AIC(m)
-AIC(mrandom)
 
-species <- data.frame(species = c("Quillback Rockfish"))
+# generate and save table with estimated coeffs from each year and --------
+
+species <- data.frame(species = species)
 q <- data.frame(col = c("rho (CI) 2004", "rho (CI) 2023", "rho (CI) 2024", "rho (CI) (all)"))
-exp(coef(m_2004))
-exp(tidy(m_2004, ran.pars = TRUE)$conf.low)
-exp(tidy(m_2004, ran.pars = TRUE)$conf.high)
-
-exp(coef(m_2023))
-exp(tidy(m_2023, ran.pars = TRUE)$conf.low)
-exp(tidy(m_2023, ran.pars = TRUE)$conf.high)
-
+#2004 NA
+#2023 NA
 exp(coef(m_2024))
 exp(tidy(m_2024, ran.pars = TRUE)$conf.low)
 exp(tidy(m_2024, ran.pars = TRUE)$conf.high)
 
-sanity(mrandom)
-exp(coef(mrandom))
-exp(tidy(mrandom, ran.pars = TRUE)$conf.low)
-exp(tidy(mrandom, ran.pars = TRUE)$conf.high)
+sanity(m_all)
+exp(coef(m_all))
+exp(tidy(m_all, ran.pars = TRUE)$conf.low)
+exp(tidy(m_all, ran.pars = TRUE)$conf.high)
 
-exp(coef(location))
-exp(tidy(location, ran.pars = TRUE)$conf.low)
-exp(tidy(location, ran.pars = TRUE)$conf.high)

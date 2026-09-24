@@ -121,7 +121,7 @@ final <- sdmTMB::add_utm_columns(
 
 #intercept and random factor
 mrandom <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1 + (1 | year),
+  cbind(catch_circle, catch_jhook) ~ 1 + (1 | fishing_event_id),
   mesh = dummy_mesh,
   spatial = "off",
   spatiotemporal = "off",
