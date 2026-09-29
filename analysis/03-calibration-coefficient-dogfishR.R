@@ -243,6 +243,33 @@ exp(coef(location))
 exp(tidy(location, ran.pars = TRUE)$conf.low)
 exp(tidy(location, ran.pars = TRUE)$conf.high)
 
+
+# 2004 and only second depth to compare values across the comp sets
+d2 <- filter(final, year == 2004)
+d2 <- filter(d2, grouping_desc2 == "SoG Dogfish 56 - 110 m")
+dummy_mesh <- sdmTMB::make_mesh(d2, c("UTM.lon", "UTM.lat"), n_knots = 3)
+d2$location_f <- as.factor(d2$location)
+d2model <- sdmTMB(
+  cbind(catch_circle, catch_jhook) ~ 1, # + (1 | location_f),
+  mesh = dummy_mesh,
+  spatial = "off",
+  spatiotemporal = "off",
+  data = d2,
+  offset = d2$offset,
+  family = betabinomial(),
+  control = sdmTMBcontrol(multiphase = FALSE)
+)
+sanity(d2model)
+exp(coef(d2model))
+tidy(d2model, ran.pars = TRUE)
+exp(coef(d2model))
+exp(tidy(d2model, ran.pars = TRUE)$conf.low)
+exp(tidy(d2model, ran.pars = TRUE)$conf.high)
+
+
+
+
+
 #save model
 saveRDS(mrandom, paste0("output/calibration_model_", species, ".rds"))
 
