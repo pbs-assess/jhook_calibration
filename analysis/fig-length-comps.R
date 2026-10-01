@@ -1,6 +1,5 @@
 library(tidyverse)
 
-
 samps <- readRDS("data-raw/jhook_samples_clean.rds")
 
 samps <- samps |> mutate(species_common_name = ifelse(species_common_name == "north pacific spiny dogfish", "dogfish",
@@ -8,7 +7,6 @@ samps <- samps |> mutate(species_common_name = ifelse(species_common_name == "no
                                        "Yelloweye Rockfish")))
 samps <- samps |> mutate(hook_desc = ifelse(hook_desc == "CIRCLE HOOK", "circle hook", "J-hook"))
 sort(unique(samps$year))
-
 
 fig2 <- samps |>
   group_by(year, hook_desc) |>

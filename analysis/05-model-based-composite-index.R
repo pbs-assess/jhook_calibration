@@ -147,6 +147,7 @@ AIC(m)
 
 saveRDS(m, file = paste0("output/model-based-calibration", species, ".rds"))
 
+
 grid_dog <- gfplot::dogfish_grid$grid %>%
   mutate(UTM.lat = X / 1e3, UTM.lon = Y / 1e3) |>
   distinct()

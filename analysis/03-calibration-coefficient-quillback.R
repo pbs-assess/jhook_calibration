@@ -9,6 +9,13 @@ species <- "quillback rockfish" # very few catches on j hooks across any of the 
 d <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") |> filter(reason_desc != "BIOLOGICAL SAMPLING")
 sort(unique(d$year))
 
+d |> filter(catch_count != 0) |> filter(species_common_name == species) |> group_by(year) |> tally()
+
+test <- filter(d, species_common_name == "quillback rockfish")
+test |> group_by(year) |> reframe(tally = sum(catch_count))
+test |> group_by(year) |> reframe(tally = sum(catch_count == 0))
+test |> group_by(year) |> tally ()
+
 d <- d |> filter(grepl("COMPARISON", activity_desc))
 
 d$location <- word(d$grouping_desc, 1, sep = "\\,") # note 2024 fishing doesn't have a location

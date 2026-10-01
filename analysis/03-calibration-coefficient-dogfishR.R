@@ -7,12 +7,12 @@ library(stringr)
 # offset with j hooks requires hooks and soak time as it was variable during the 2004 calibration, 3 hours for 1986 and 1989, and then 2 hours for the remainder
 
 
-#species = "yelloweye rockfish"
 species <- "north pacific spiny dogfish"
-#species <- "quillback rockfish" # very few catches on j hooks across any of the years. be wary of results
 
 d <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") |> filter(reason_desc != "BIOLOGICAL SAMPLING")
 sort(unique(d$year))
+
+d |> filter(catch_count != 0) |> filter(species_common_name == species) |> group_by(year) |> tally()
 
 d <- d |> filter(grepl("COMPARISON", activity_desc))
 
@@ -30,6 +30,11 @@ d <- filter(d, fishing_event_id %in% id_keep) |>
   mutate(survey_abbrev = ifelse(month == 8, "HBLL", "DOG")) |>
   # mutate(offset = log(lglsp_hook_count)) #|>
   mutate(offset = offset_hksoak)
+
+d |> filter(catch_count != 0) |>
+  filter(hooksize_desc == "12/0") |>
+  filter(species_common_name == species) |>
+  group_by(year) |> tally()
 
 d <- d |> mutate(survey_abbrev_hooks = ifelse(hooksize_desc == "14/0", "dog_14/0", "dog_12/0"))
 d <- d |> mutate(
@@ -250,7 +255,7 @@ d2 <- filter(d2, grouping_desc2 == "SoG Dogfish 56 - 110 m")
 dummy_mesh <- sdmTMB::make_mesh(d2, c("UTM.lon", "UTM.lat"), n_knots = 3)
 d2$location_f <- as.factor(d2$location)
 d2model <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1, # + (1 | location_f),
+  cbind(catch_circle, catch_jhook) ~ 1, # + (1 | fishing_event_id),
   mesh = dummy_mesh,
   spatial = "off",
   spatiotemporal = "off",
