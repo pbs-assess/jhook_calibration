@@ -177,7 +177,7 @@ ye <- indexye %>%
   guides(fill = "none", colour = "none") +
   #scale_colour_viridis_d() +
   #scale_fill_viridis_d() +
-  labs(x = "Year", y = "Index") +
+  labs(x = "Year", y = "Relative abundance") +
   theme_classic()
 ye
 
@@ -193,7 +193,7 @@ qb <-
   guides(fill = "none", colour = "none") +
   #scale_colour_viridis_d() +
   #scale_fill_viridis_d() +
-  labs(x = "Year", y = "Index") +
+  labs(x = "Year", y = "Relative abundance") +
   theme_classic()
 qb
 
