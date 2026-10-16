@@ -6,15 +6,25 @@ library(stringr)
 
 species <- "quillback rockfish" # very few catches on j hooks across any of the years. be wary!!
 
-d <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") |> filter(reason_desc != "BIOLOGICAL SAMPLING")
+d <- readRDS("data-raw/wrangled-hbll-dog-sets.rds")
 sort(unique(d$year))
 
-d |> filter(catch_count != 0) |> filter(species_common_name == species) |> group_by(year) |> tally()
+d |>
+  filter(catch_count != 0) |>
+  filter(species_common_name == species) |>
+  group_by(year) |>
+  tally()
 
 test <- filter(d, species_common_name == "quillback rockfish")
-test |> group_by(year) |> reframe(tally = sum(catch_count))
-test |> group_by(year) |> reframe(tally = sum(catch_count == 0))
-test |> group_by(year) |> tally ()
+test |>
+  group_by(year) |>
+  reframe(tally = sum(catch_count))
+test |>
+  group_by(year) |>
+  reframe(tally = sum(catch_count == 0))
+test |>
+  group_by(year) |>
+  tally()
 
 d <- d |> filter(grepl("COMPARISON", activity_desc))
 
@@ -28,7 +38,7 @@ d <- filter(d, fishing_event_id %in% id_keep) |>
   arrange(year, fishing_event_id, survey_abbrev) |>
   drop_na(offset_hksoak) |>
   dplyr::select(species_common_name, year, fishing_event_id, year, hooksize_desc, grouping_depth_id, catch_count, time_deployed, time_begin_retrieval, time_retrieved, lglsp_hook_count, latitude, longitude, depth_m, offset_hksoak, grouping_depth_id, grouping_desc, location) |>
-  mutate(offset = log(offset_hksoak*lglsp_hook_count))
+  mutate(offset = log(offset_hksoak * lglsp_hook_count))
 
 d <- d |> mutate(survey_abbrev_hooks = ifelse(hooksize_desc == "14/0", "dog_14/0", "dog_12/0"))
 d <- d |> mutate(
@@ -76,27 +86,32 @@ final <- sdmTMB::add_utm_columns(
 final$fishing_event_id_f <- as.character(final$fishing_event_id)
 
 
-#### Estimate calibration factors from comparative sets ----
-#2004
+# 2004
 d2004 <- final |> filter(year == 2004)
-#NOTE only two sets have positive catches on the jhooks, all others are zero!
-#not possible to fit
+d2004 |> filter(catch_jhook >0) |> tally()
+# NOTE only one set have positive catches on the jhooks, all others are zero!
+# not possible to fit
 
 # 2023 models -------------------------------------------------------------
 d2023 <- final |> filter(year == 2023)
-#NA only one ser with a positive catch
+d2023 |> filter(catch_jhook >0) |> tally()
+# only one set on Jhooks with a positive catch
 
 # 2024 models -------------------------------------------------------------
 d2024 <- final |> filter(year == 2024)
-#all sets are zero on the Jhooks
+d2024 |> filter(catch_jhook >0) |> tally()
+# all sets are zero on the Jhooks
 
 # all years ---------------------------------------------------------------
-#8 sets with catch on the circle hooks
-#2 sets with catches on the j hook and one of those didn't catch any on the circle hooks
+# 8 sets with catch on the circle hooks
+# 2 sets with catches on the j hook and one of those didn't catch any on the circle hooks
 
-dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 3)
+dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 10)
+
+final |> filter(catch_jhook >0) |> tally()
+
 m_all <- sdmTMB(
-  cbind(catch_circle, catch_jhook) ~ 1 ,
+  cbind(catch_circle, catch_jhook) ~ 1,
   mesh = dummy_mesh,
   spatial = "off",
   spatiotemporal = "off",
@@ -112,7 +127,6 @@ exp(tidy(m_all, ran.pars = TRUE)$conf.low)
 exp(tidy(m_all, ran.pars = TRUE)$conf.high)
 
 
-
 # save top models ---------------------------------------------------------
 
 saveRDS(m_all, paste0("output/calibration_model_", species, ".rds"))
@@ -120,19 +134,9 @@ saveRDS(m_all, paste0("output/calibration_model_", species, ".rds"))
 # save coeff
 saveRDS(tidy(m_all, ran.pars = TRUE), paste0("output/calibration_coeff_model_", species, ".rds"))
 
+# 2004 NA
+# 2023 NA
+# 2024 NA
 
-# generate and save table with estimated coeffs from each year and --------
-
-species <- data.frame(species = species)
-q <- data.frame(col = c("rho (CI) 2004", "rho (CI) 2023", "rho (CI) 2024", "rho (CI) (all)"))
-#2004 NA
-#2023 NA
-exp(coef(m_2024))
-exp(tidy(m_2024, ran.pars = TRUE)$conf.low)
-exp(tidy(m_2024, ran.pars = TRUE)$conf.high)
-
-sanity(m_all)
-exp(coef(m_all))
-exp(tidy(m_all, ran.pars = TRUE)$conf.low)
-exp(tidy(m_all, ran.pars = TRUE)$conf.high)
-
+all <- paste0(round(exp(coef(m_all)), 2)[1], " (", round(exp(tidy(m_all, ran.pars = TRUE)$conf.low), 2)[1], "-", round(exp(tidy(m_all, ran.pars = TRUE)$conf.high), 2), ")")
+all

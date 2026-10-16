@@ -1,3 +1,4 @@
+#length data from earlier years?
 
 samps <- readRDS("data-raw/jhook_samples_alljhook.rds")
 
@@ -11,5 +12,5 @@ samps <- filter(samps, fishing_event_id %in% id_keep) |>
 sort(unique(samps$year))
 
 d <- filter(samps , species_common_name == "yelloweye rockfish")
-sort(unique(d$year)) #no length information for yellowye from earlier surveys.
+sort(unique(d$year)) #no length information for yelloweye from earlier surveys.
 
