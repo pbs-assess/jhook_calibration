@@ -13,7 +13,6 @@ library(stringr)
 # 2024 comp work (dont include survey timing during HBLL)
 
 species <- "yelloweye rockfish"
-#species <- "quillback rockfish" # very few catches on j hooks across any of the years. be wary of results
 
 dorig <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") |> filter(species_common_name == species) |> distinct()
 d <- dorig |> rename("UTM.lat" = UTM.lon, "UTM.lon" = UTM.lat)
@@ -44,6 +43,7 @@ sort(unique(d$year))
 ggplot(d, aes(year, catch_count, colour = hooksize_desc)) +
   geom_jitter() +
   facet_wrap(~survey_sep)
+
 d <- d |> mutate(survey = ifelse(hooksize_desc == "12/0", "dog-jhook",
   ifelse(hooksize_desc == "14/0", "dog",
          ifelse(hooksize_desc == "13/0", "hbll", NA))))
@@ -51,9 +51,11 @@ d <- d |> mutate(survey = ifelse(hooksize_desc == "12/0", "dog-jhook",
 ggplot(d, aes(year, catch_count, colour = hooksize_desc)) +
   geom_jitter() +
   facet_wrap(~survey_sep)
+
 ggplot(d, aes(year, catch_count, colour = hooksize_desc)) +
   geom_jitter() +
   facet_wrap(~survey)
+
 ggplot(d, aes(year, julian, colour = hooksize_desc)) +
   geom_jitter() +
   facet_wrap(~survey)
@@ -82,17 +84,6 @@ d <- d |> mutate(
     )
 ))
 
-# d <- d |> mutate(
-#   grouping_desc2 =
-#     ifelse(grepl("0 - 55 m", grouping_desc), "SoG Dogfish 0 - 55 m",
-#       ifelse(grepl("56 - 110 m", grouping_desc), "SoG Dogfish 56 - 110 m",
-#         ifelse(grepl("111 - 165 m", grouping_desc), "SoG Dogfish 111 - 165 m",
-#           ifelse(grepl("166 - 220 m", grouping_desc), "SoG Dogfish 166 - 220 m", "SoG Dogfish > 200 m")
-#         )
-#       )
-#     )
-# )
-
 ggplot(d, aes(year, catch_count, colour = hooksize_desc)) +
   geom_jitter() +
   facet_wrap(~survey)
@@ -101,12 +92,6 @@ grid_dog <- gfplot::dogfish_grid$grid %>%
   mutate(UTM.lat = X / 1e3, UTM.lon = Y / 1e3) |>
   distinct()
 
-# all data, intercept only
-#d <- filter(d, survey != "hbll")
-#rm 2025 HBLL as the uncertainty is wild
-#d <- filter(d, year != 2025)
-
-
 d$fishing_event_id_f <- as.factor(d$fishing_event_id)
 d$year_f <- as.factor(d$year)
 d$depth_f <- as.factor(d$grouping_desc2)
@@ -114,16 +99,14 @@ d$survey_f <- as.factor(d$survey)
 d <- d |> mutate(julian_c = julian - mean(julian))
 d <- d |> drop_na(catch_count)
 
-mesh <- sdmTMB::make_mesh(d, c("UTM.lon", "UTM.lat"), n_knots = 5)
+mesh <- sdmTMB::make_mesh(d, c("UTM.lon", "UTM.lat"), n_knots = 20)
 
 ggplot(data = d, aes(depth_f, catch_count)) + geom_jitter() + facet_wrap(~survey_f)
-#drop the SoG Dogfish 166 - 220 m for Quillback since none were captured at this depth and when modeled the SE is very large
 
-d <- filter(d, depth_f != "SoG Dogfish 166 - 220 m")
-mesh <- sdmTMB::make_mesh(d, c("UTM.lon", "UTM.lat"), n_knots = 5)
+d$catch_prop <- d$catch_count/d$lglsp_hook_count
 
-m <- sdmTMB(
-  catch_count ~ survey_f + depth_f + s(julian_c),# + depth_f, #quillback
+mnb2 <- sdmTMB(
+  catch_count ~ survey_f + depth_f +  poly(julian_c,2),
   mesh = mesh,
 
   spatiotemporal = "rw",
@@ -131,26 +114,67 @@ m <- sdmTMB(
   data = d,
   offset = d$offset,
 
-  #yelloweye
-  family = delta_gamma(), #yelloweye
+  family = nbinom2(),
   spatial = "on",
+
+  extra_time = c(1987, 1988, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2006, 2017, 2020),
 
   control = sdmTMBcontrol(multiphase = FALSE)
 )
 
-sanity(m)
-tidy(m)
+sanity(mnb2)
+AIC(mnb2)
 
-m$sd_report
-sanity(m)
-AIC(m)
+weights <- d$offset
+mbb <- sdmTMB(
+  catch_prop ~ survey_f + s(julian_c) + depth_f,
+  mesh = mesh,
 
-saveRDS(m, file = paste0("output/model-based-calibration", species, ".rds"))
+  spatiotemporal = "rw",
+  time = "year",
+  data = d,
+  weights = weights,
 
+  family = betabinomial(),
+  spatial = "on",
+
+  extra_time = c(1987, 1988, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2006, 2017, 2020),
+
+  control = sdmTMBcontrol(multiphase = FALSE)
+)
+sanity(mbb)
+AIC(mbb)
+
+mnb1 <- sdmTMB(
+  catch_count ~ survey_f + s(julian_c) + depth_f,
+  mesh = mesh,
+
+  spatiotemporal = "rw",
+  time = "year",
+  data = d,
+  weights = weights,
+
+  family = nbinom1(),
+  spatial = "on",
+
+  extra_time = c(1987, 1988, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2006, 2017, 2020),
+
+  control = sdmTMBcontrol(multiphase = FALSE)
+)
+sanity(mnb1)
+
+AIC(mnb1)
+AIC(mnb2)
+
+
+mnb1$sd_report
+
+saveRDS(mnb1, file = paste0("output/model-based-calibration", species, ".rds"))
 
 grid_dog <- gfplot::dogfish_grid$grid %>%
   mutate(UTM.lat = X / 1e3, UTM.lon = Y / 1e3) |>
   distinct()
+
 #each site is given each of the depth and years factors
 grid_dog <- replicate_df(grid_dog, "depth_f", unique(d$depth_f))
 grid_dog <- replicate_df(grid_dog, "year", unique(d$year))
@@ -158,57 +182,8 @@ grid_dog$julian <- mean(d$julian)
 grid_dog$julian_c <- 0
 grid_dog$survey_f <- 'dog'
 
-pred <- predict(m, grid_dog, return_tmb_object = TRUE, response = TRUE)
+pred <- predict(mnb1, grid_dog, return_tmb_object = TRUE, response = TRUE)
 index <- get_index(pred, bias_correct = TRUE)
 #index <- index |> mutate(model = ifelse(year %in% unique(d$year), "yrs_surved", "yrs_interp"))
 saveRDS(index, file = paste0("output/model-based-index-", species, ".rds"))
-
-indexye <- readRDS(file = paste0("output/model-based-index-yelloweye rockfish.rds"))
-indexqb <- readRDS(file = paste0("output/model-based-index-quillback rockfish.rds"))
-
-ye <- indexye %>%
-  ggplot(aes(year, est, ymin = lwr, ymax = upr)) +
-  geom_ribbon(aes(year, est, ymin = lwr, ymax = upr ), fill = "grey90", colour  = NA) +
-  geom_line(colour = "grey70", linewidth = 1) +
-  geom_point( colour = "grey70", size = 2) +
-  #geom_linerange() +
-  #facet_wrap(vars(Survey), ncol = 1, scales = "free_y") +
-  expand_limits(y = 0) +
-  guides(fill = "none", colour = "none") +
-  #scale_colour_viridis_d() +
-  #scale_fill_viridis_d() +
-  labs(x = "Year", y = "Relative abundance") +
-  theme_classic()
-ye
-
-qb <-
-  indexqb %>%
-  ggplot(aes(year, est, ymin = lwr, ymax = upr)) +
-  geom_ribbon(aes(year, est, ymin = lwr, ymax = upr ), fill = "grey90", colour  = NA) +
-  geom_line(colour = "grey70", linewidth = 1) +
-  geom_point( colour = "grey70", size = 2) +
-  #geom_linerange() +
-  #facet_wrap(vars(Survey), ncol = 1, scales = "free_y") +
-  expand_limits(y = 0) +
-  guides(fill = "none", colour = "none") +
-  #scale_colour_viridis_d() +
-  #scale_fill_viridis_d() +
-  labs(x = "Year", y = "Relative abundance") +
-  theme_classic()
-qb
-
-cv <- cowplot::plot_grid(
-  ye, qb,
-  ncol = 2,
-  nrow = 1,
-  labels = c("(a) Yelloweye Rockfish", "(b) Quillback Rockfish"),
-  #align = "hv",
-  rel_heights = c(1,1),
-  rel_widths = rep(1,1)
-)
-
-cv
-ggsave("figures/model-index-rockfish-hbllincluded.jpg", cv, width = 7, height =3)
-#ggsave("figures/model-index-rockfish.jpg", cv, width = 7, height =3)
-
 

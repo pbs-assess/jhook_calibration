@@ -120,6 +120,21 @@ mrandom <- sdmTMB(
   family = betabinomial(),
   control = sdmTMBcontrol(multiphase = FALSE)
 )
+
+mrandomb <- sdmTMB(
+  cbind(catch_circle, catch_jhook) ~ 1,
+  mesh = dummy_mesh,
+  spatial = "off",
+  spatiotemporal = "off",
+  data = final,
+  offset = final$offset,
+  family = binomial(),
+  control = sdmTMBcontrol(multiphase = FALSE)
+)
+
+AIC(mrandomb)
+AIC(mrandom)
+
 mrandom
 sanity(mrandom)
 tidy(mrandom)
