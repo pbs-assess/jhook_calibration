@@ -98,15 +98,18 @@ d$depth_f <- as.factor(d$grouping_desc2)
 d$survey_f <- as.factor(d$survey)
 d <- d |> mutate(julian_c = julian - mean(julian))
 d <- d |> drop_na(catch_count)
+d <- within(d, survey_f <- relevel(survey_f, ref = "dog"))  #set the baseline survey
 
-mesh <- sdmTMB::make_mesh(d, c("UTM.lon", "UTM.lat"), n_knots = 20)
+mesh <- sdmTMB::make_mesh(d, c("UTM.lon", "UTM.lat"), cutoff = 10)
+nrow(mesh$loc_xy)
 
 ggplot(data = d, aes(depth_f, catch_count)) + geom_jitter() + facet_wrap(~survey_f)
 
 d$catch_prop <- d$catch_count/d$lglsp_hook_count
 
+
 mnb2 <- sdmTMB(
-  catch_count ~ survey_f + depth_f +  poly(julian_c,2),
+  catch_count ~ survey_f +  poly(julian_c,2), # + depth_f,
   mesh = mesh,
 
   spatiotemporal = "rw",
@@ -124,10 +127,12 @@ mnb2 <- sdmTMB(
 
 sanity(mnb2)
 AIC(mnb2)
+tidy(mnb2)
 
-weights <- d$offset
+weights <- (d$lglsp_hook_count) #no soak
+
 mbb <- sdmTMB(
-  catch_prop ~ survey_f + s(julian_c) + depth_f,
+  catch_prop ~ survey_f + s(julian_c), # + depth_f,
   mesh = mesh,
 
   spatiotemporal = "rw",
@@ -144,15 +149,15 @@ mbb <- sdmTMB(
 )
 sanity(mbb)
 AIC(mbb)
-
+tidy(mbb)
 mnb1 <- sdmTMB(
-  catch_count ~ survey_f + s(julian_c) + depth_f,
+  catch_count ~ survey_f + s(julian_c), # + depth_f,
   mesh = mesh,
 
   spatiotemporal = "rw",
   time = "year",
   data = d,
-  weights = weights,
+  offset = d$offset,
 
   family = nbinom1(),
   spatial = "on",
@@ -175,12 +180,19 @@ grid_dog <- gfplot::dogfish_grid$grid %>%
   mutate(UTM.lat = X / 1e3, UTM.lon = Y / 1e3) |>
   distinct()
 
+grid_dog
+
 #each site is given each of the depth and years factors
-grid_dog <- replicate_df(grid_dog, "depth_f", unique(d$depth_f))
+#grid_dog <- replicate_df(grid_dog, "depth_f", unique(d$depth_f))
 grid_dog <- replicate_df(grid_dog, "year", unique(d$year))
 grid_dog$julian <- mean(d$julian)
 grid_dog$julian_c <- 0
 grid_dog$survey_f <- 'dog'
+
+
+pred <- predict(mnb2, grid_dog, return_tmb_object = TRUE, response = TRUE)
+index <- get_index(pred, bias_correct = TRUE)
+saveRDS(index, file = paste0("output/model-based-index-nbinom2-", species, ".rds"))
 
 pred <- predict(mnb1, grid_dog, return_tmb_object = TRUE, response = TRUE)
 index <- get_index(pred, bias_correct = TRUE)

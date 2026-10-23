@@ -88,14 +88,6 @@ ggplot(d, aes(year, catch_count, colour = hooksize_desc)) +
   geom_jitter() +
   facet_wrap(~survey)
 
-ggplot(d, aes(julian_c, catch_count, colour = julian_c)) +
-  geom_jitter() +
-  facet_wrap(~survey_f)
-
-grid_dog <- gfplot::dogfish_grid$grid %>%
-  mutate(UTM.lat = X / 1e3, UTM.lon = Y / 1e3) |>
-  distinct()
-
 d$fishing_event_id_f <- as.factor(d$fishing_event_id)
 d$year_f <- as.factor(d$year)
 d$depth_f <- as.factor(d$grouping_desc2)
@@ -103,21 +95,14 @@ d$survey_f <- as.factor(d$survey)
 d <- d |> mutate(julian_c = julian - mean(julian))
 d <- d |> drop_na(catch_count)
 
-mesh <- sdmTMB::make_mesh(d, c("UTM.lon", "UTM.lat"), n_knots = 20)
-
-ggplot(data = d, aes(depth_f, catch_count)) + geom_jitter() + facet_wrap(~survey_f)
-
-#drop the SoG Dogfish 166 - 220 m for Quillback since none were captured at this depth and when modeled the SE is very large
-species
-#d <- filter(d, depth_f != "SoG Dogfish 166 - 220 m")
-
-unique(d$depth_f)
-range(d$julian_c)
+mesh <- sdmTMB::make_mesh(d, c("UTM.lon", "UTM.lat"), cutoff = 10)
 
 d$catch_prop <- d$catch_count/d$lglsp_hook_count
+unique(d$survey_f)
+d <- within(d, survey_f <- relevel(survey_f, ref = "dog"))
 
 mnb2 <- sdmTMB(
-  catch_count ~ survey_f + depth_f +  poly(julian_c,2),
+  catch_count ~ survey_f + poly(julian_c,2),
   mesh = mesh,
 
   spatiotemporal = "rw",
@@ -133,12 +118,14 @@ mnb2 <- sdmTMB(
   control = sdmTMBcontrol(multiphase = FALSE)
 )
 
+mnb2
 sanity(mnb2)
 AIC(mnb2)
 
-weights <- d$offset
+weights <- exp(d$offset)
+
 mbb <- sdmTMB(
-  catch_prop ~ survey_f + s(julian_c) + depth_f,
+  catch_prop ~ survey_f + s(julian_c), # + depth_f,
   mesh = mesh,
 
   spatiotemporal = "rw",
@@ -157,7 +144,7 @@ sanity(mbb)
 AIC(mbb)
 
 mnb1 <- sdmTMB(
-  catch_count ~ survey_f + s(julian_c) + depth_f,
+  catch_count ~ survey_f + poly(julian_c,2), # + depth_f,
   mesh = mesh,
 
   spatiotemporal = "rw",
@@ -174,29 +161,34 @@ mnb1 <- sdmTMB(
 )
 
 sanity(mnb1)
+tidy(mnb1)
 
-AIC(mnb1)
+AIC(mbb)
+AIC(mnb1) #didn't converge
 AIC(mnb2)
 
 mnb1$sd_report
-sanity(mnb1)
-AIC(mnb1)
+mnb2$sd_report
 
-saveRDS(mnb1, file = paste0("output/model-based-calibration", species, ".rds"))
+sanity(mnb2)
+
+saveRDS(mnb2, file = paste0("output/model-based-calibration-nbinom2-", species, ".rds"))
+#saveRDS(mnb1, file = paste0("output/model-based-calibration", species, ".rds"))
 
 grid_dog <- gfplot::dogfish_grid$grid %>%
   mutate(UTM.lat = X / 1e3, UTM.lon = Y / 1e3) |>
   distinct()
 
+
 #each site is given each of the depth and years factors
-grid_dog <- replicate_df(grid_dog, "depth_f", unique(d$depth_f))
+#grid_dog <- replicate_df(grid_dog, "depth_f", unique(d$depth_f))
 grid_dog <- replicate_df(grid_dog, "year", unique(d$year))
 grid_dog$julian <- mean(d$julian)
 grid_dog$julian_c <- 0
 grid_dog$survey_f <- 'dog'
 
-pred <- predict(mnb1, grid_dog, return_tmb_object = TRUE, response = TRUE)
+pred <- predict(mnb2, grid_dog, return_tmb_object = TRUE, response = TRUE)
 index <- get_index(pred, bias_correct = TRUE)
-#index <- index |> mutate(model = ifelse(year %in% unique(d$year), "yrs_surved", "yrs_interp"))
-saveRDS(index, file = paste0("output/model-based-index-", species, ".rds"))
+saveRDS(index, file = paste0("output/model-based-index-nbinom2-", species, ".rds"))
+
 
