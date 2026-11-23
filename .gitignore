@@ -4,3 +4,8 @@
 .Ruserdata
 .jpg
 .rds
+output/*.rds
+data-raw/*.rds
+figures/
+output/
+
