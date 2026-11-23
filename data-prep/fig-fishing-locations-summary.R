@@ -57,7 +57,7 @@ p2 <- p1 +
                nudge_y = 0.1) +
   scale_fill_grey()
 p2 <- p2 + geom_point(data = sets_jhook, aes(longitude, latitude, colour = as.factor(year)), size = 3) +
-  scale_colour_manual(values = c("red", "black", "blue")) +
+  #scale_colour_manual(values = c("red", "black", "blue")) +
   guides(colour = guide_legend(title = "Year")) +
   theme(
     axis.text = element_text(size = 15),
