@@ -18,39 +18,17 @@ bc_coast <- st_crop(
   c(xmin = -125.5, ymin = 48.9, xmax = -123, ymax = 50.5)
 )
 
+sets <- readRDS("data-raw/jhook_sets_allinsidesurveys.rds")
+#pull out jhook sets
 
-sets <- readRDS("data-raw/jhook_sets_clean.rds")
-samps <- readRDS("data-raw/jhook_samples_clean.rds")
+id_keep <- sets |>
+  filter(hook_desc == "J-HOOK") |>
+  pull(fishing_event_id)
 
-sets$activity_desc
-
-glimpse(sets)
-unique(sets$trip_id)
-unique(sets$year)
-unique(sets$fishing_event_id)
-
-sets |> group_by(year) |>
-  distinct(fishing_event_id) |>
-  tally()
-
-sets |> group_by(year) |>
-  distinct(fishing_event_id, .keep_all = TRUE) |>
-  dplyr::select(time_deployed)
-
-sets |>
-  group_by(year) |>
-  #filter(hooksize_desc == "13/0") |>
-  reframe(print(unique(grouping_desc)))
-
-sets |> group_by(year) |>  #locations?
-  distinct(fishing_event_id, .keep_all = TRUE) |>
-  dplyr::select(grouping_depth_id)
-
-sets |> group_by(year) |>  #locations?
-  distinct(fishing_event_id, .keep_all = TRUE) |>
-  dplyr::select(depth_m)
-
-
+sets_jhook <- filter(sets, fishing_event_id %in% id_keep) |>
+  arrange(year, fishing_event_id, survey_abbrev) |>
+  filter(!year %in% c(1986, 1989))
+sort(unique(sets_jhook$year))
 
 #get location names
 # overlay data locations with polygons
@@ -76,9 +54,10 @@ p2 <- p1 +
   geom_sf(data = sites, aes(fill = site_legend), alpha = 0.5) +
   labs(fill = "Site Name") +
   geom_sf_text(data = sites, aes(label = site_shortname), size = 5, nudge_x = 0.1,  # shift east
-               nudge_y = 0.1)
-p2 <- p2 + geom_point(data = sets, aes(longitude, latitude, colour = as.factor(year)), size = 3) +
-  scale_colour_manual(values = c("red", "black")) +
+               nudge_y = 0.1) +
+  scale_fill_grey()
+p2 <- p2 + geom_point(data = sets_jhook, aes(longitude, latitude, colour = as.factor(year)), size = 3) +
+  scale_colour_manual(values = c("red", "black", "blue")) +
   guides(colour = guide_legend(title = "Year")) +
   theme(
     axis.text = element_text(size = 15),
