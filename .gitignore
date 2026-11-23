@@ -8,4 +8,6 @@ output/*.rds
 data-raw/*.rds
 figures/
 output/
-
+data-raw/
+data-generated/*.rds
+data-raw/jhook_sets_allspecies.rds
