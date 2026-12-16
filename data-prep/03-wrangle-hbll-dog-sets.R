@@ -6,14 +6,9 @@ library(sdmTMB)
 bccrs <- 32609
 
 
-# load data  ---------------------------------------------------------------
+#load data
 
-final <- readRDS("data-generated/dogfish_sets_cleaned_getall.rds") #usability_code filters out the comparison sets
-
-test <- filter(final, year == 2004)
-unique(test$activity_desc)
-test$offset_hksoak
-#the 2024 jhook comp work is NA under survey lumped
+final <- readRDS("data-generated/dogfish_sets_cleaned_getall.rds")
 
 hbll <- filter(final, survey_lumped == "hbll" & survey_sep != "hbll comp") |>
   filter(survey_series_og %in% c(39, 40)) |>
