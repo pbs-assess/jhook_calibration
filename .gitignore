@@ -15,3 +15,5 @@ data-raw/*.rds
 data-generated/*.rds
 data-prep/*.rds
 output/*.rds
+.png
+figures/*.png

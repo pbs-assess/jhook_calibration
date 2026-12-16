@@ -38,7 +38,7 @@ d <- filter(d, fishing_event_id %in% id_keep) |>
   arrange(year, fishing_event_id, survey_abbrev) |>
   drop_na(offset_hksoak) |>
   dplyr::select(species_common_name, year, fishing_event_id, year, hooksize_desc, grouping_depth_id, catch_count, time_deployed, time_begin_retrieval, time_retrieved, lglsp_hook_count, latitude, longitude, depth_m, offset_hksoak, grouping_depth_id, grouping_desc, location) |>
-  mutate(offset = log(offset_hksoak * lglsp_hook_count))
+  mutate(offset = offset_hksoak) # offset_hksoak is already log(hooks * soak)
 
 d <- d |> mutate(survey_abbrev_hooks = ifelse(hooksize_desc == "14/0", "dog_14/0", "dog_12/0"))
 d <- d |> mutate(
@@ -86,11 +86,24 @@ final <- sdmTMB::add_utm_columns(
 final$fishing_event_id_f <- as.character(final$fishing_event_id)
 
 
+dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 10)
+
 # 2004
 d2004 <- final |> filter(year == 2004)
 d2004 |> filter(catch_jhook >0) |> tally()
-# NOTE only one set have positive catches on the jhooks, all others are zero!
-# not possible to fit
+# two positive sets on the J-hooks once the Northumberland Channel set
+# (5490376) is included
+m2004 <- sdmTMB(
+  cbind(catch_circle, catch_jhook) ~ 1,
+  mesh = dummy_mesh,
+  spatial = "off",
+  spatiotemporal = "off",
+  data = d2004,
+  offset = d2004$offset,
+  family = binomial(), # betabinomial does not converge
+  control = sdmTMBcontrol(multiphase = FALSE)
+)
+sanity(m2004)
 
 # 2023 models -------------------------------------------------------------
 d2023 <- final |> filter(year == 2023)
@@ -106,7 +119,6 @@ d2024 |> filter(catch_jhook >0) |> tally()
 # 8 sets with catch on the circle hooks
 # 2 sets with catches on the j hook and one of those didn't catch any on the circle hooks
 
-dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 10)
 
 final |> filter(catch_jhook >0) |> tally()
 
@@ -135,6 +147,8 @@ saveRDS(m_all, paste0("output/calibration_model_", species, ".rds"))
 saveRDS(tidy(m_all, ran.pars = TRUE), paste0("output/calibration_coeff_model_", species, ".rds"))
 
 # 2004 NA
+params2004 <- paste0(round(exp(coef(m2004)), 2)[1], " (", round(exp(tidy(m2004, ran.pars = TRUE)$conf.low), 2)[1], "-", round(exp(tidy(m2004, ran.pars = TRUE)$conf.high), 2), ")")
+params2004
 # 2023 NA
 # 2024 NA
 
