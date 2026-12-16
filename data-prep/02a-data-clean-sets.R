@@ -206,9 +206,12 @@ final <- sets |>
       year == 2004 & survey_abbrev == "OTHER" &
         hooksize_desc == "14/0" ~ "dog comp",
 
-      # 2023 J-hook comparative survey
-      year == 2023 & activity_desc == comp_activity &
+      # 2023/2024 J-hook comparative survey
+      year %in% c(2023, 2024) & activity_desc == comp_activity &
         hooksize_desc == "12/0" ~ "dog-jhook",
+
+      year %in% c(2024) & activity_desc == comp_activity &
+        hooksize_desc == "14/0" ~ "dog comp",
 
       # 2019, 2022, and 2023 comparative surveys
       year %in% c(2019, 2022, 2023) &
