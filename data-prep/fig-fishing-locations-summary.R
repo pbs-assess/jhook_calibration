@@ -18,7 +18,7 @@ bc_coast <- st_crop(
   c(xmin = -125.5, ymin = 48.9, xmax = -123, ymax = 50.5)
 )
 
-sets <- readRDS("data-raw/jhook_sets_allinsidesurveys.rds")
+sets <- readRDS("data-raw/sets_allinsidesurveys.rds")
 #pull out jhook sets
 
 id_keep <- sets |>

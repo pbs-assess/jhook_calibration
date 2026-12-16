@@ -1,23 +1,28 @@
 
-# is 1986 and 1989 in this?
-# I don't think 1986, 1989, or 2004 collected data on the baited and empty hooks. I looked through GFbio
-# this query also does not return the comparative work skates, just the set counts.
+# I don't think 1986, 1989, or 2004 collected data on the baited and empty hooks.
+# this query also does not return the comparative work skates
 # this pulls in the information for each fishing event, not for each hook type on the fishing event...
-hookll <- gfdata::get_ll_hook_data(species = "Yelloweye Rockfish", ssid = c(48, 92)) %>%
-  dplyr::select(fishing_event_id, year, count_bait_only, count_empty_hooks, count_bent_broken, count_non_target_species, count_target_species)
 
-#not data for the early years
-hookll <- gfdata::get_ll_hook_data(species = "pacific spiny dogfish", ssid = c(48, 92, 76, 93)) %>%
-  dplyr::select(fishing_event_id, year, count_bait_only, count_empty_hooks, count_bent_broken, count_non_target_species, count_target_species)
+hookll <- gfdata::get_ll_hook_data(
+  species = "Yelloweye Rockfish",
+  ssid = c(48, 92)) %>%
+  dplyr::select(fishing_event_id, year, count_bait_only,
+                count_empty_hooks, count_bent_broken,
+                count_non_target_species, count_target_species)
+
+# no data for the early years
+hookll <- gfdata::get_ll_hook_data(species = "pacific spiny dogfish",
+                                   ssid = c(48, 92, 76, 93)) %>%
+  dplyr::select(fishing_event_id, year, count_bait_only,
+                count_empty_hooks, count_bent_broken,
+                count_non_target_species, count_target_species)
 
 
 sets <- readRDS("data-generated/dogfish_sets_cleaned_getall.rds")
-#sets2 <- sets |>
-#  dplyr::select(fishing_event_id, hooksize_desc, hook_desc, year, survey_abbrev, count_all_animals, count_all_species, count_bait_only, count_not_fishing, count_bent_broken)
+
 sets2 <- sets |>
   dplyr::select(fishing_event_id, hooksize_desc, hook_desc, year, survey_id, survey_abbrev, count_all_animals, count_empty_hooks, count_all_species, count_bait_only, count_not_fishing, count_bent_broken, lglsp_hook_count, hook_desc) |>
   distinct(.keep_all = TRUE)
-
 
 # COUNT DATA IS IN THE SETS DATASETS
 d <- filter(sets2, year %in% c(2023, 2024) & survey_abbrev == "OTHER")
@@ -28,21 +33,25 @@ id_keep <- d |>
 
 d <- filter(d, fishing_event_id %in% id_keep)
 
+#proportion of empty hooks, box plot of each, species, empty, count bait only
+d
+
 gg <- ggplot(d, aes(hook_desc, count_empty_hooks)) +
   geom_violin(
     alpha = 0.45,
     draw_quantiles = c(0.25, 0.5, 0.75),
-    trim = FALSE
+    trim = TRUE
   ) +
   geom_jitter() +
   theme_classic() +
   ylab("Number of hooks returned with no bait") +
   xlab("Gear type")
 gg
+
 ggsave(paste0("figures/hooks_returned_no_bait.png"), gg, height = 4, width = 4, dpi = 200)
 
-# ggplot(d, aes(hook_desc, count_not_fishing)) + geom_boxplot() + geom_jitter() + theme_classic()
-# ggplot(d, aes(hook_desc, count_bait_only)) + geom_violin() + geom_jitter()
+
+
 
 dd <- d |>
   group_by(hook_desc, year) |>
@@ -135,7 +144,7 @@ gg <- ggplot(test, aes(as.factor(FE_SUB_LEVEL_ID), count_empty_hooks)) +
   geom_violin(
     alpha = 0.45,
     draw_quantiles = c(0.25, 0.5, 0.75),
-    trim = FALSE
+    trim = TRUE
   ) +
   geom_jitter() +
   theme_classic() +

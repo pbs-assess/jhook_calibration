@@ -26,26 +26,28 @@ species <- c("north pacific spiny dogfish", "yelloweye rockfish", "quillback roc
 
 # pull inside sets data ------------------------------------------------
 
-d <- get_all_survey_sets(ssid = c(48)) # 76, 48, 39, 40
-saveRDS(d, "data-raw/jhook_sets_allspecies.rds")
+d <- get_all_survey_sets(ssid = c(48))
+saveRDS(d, "data-raw/comp_work_sets_allspecies.rds")
 unique(d$species_common_name)
 
-d <- get_all_survey_sets(species = species, ssid = c(48)) # 76, 48, 39, 40 #just want j hook stuff
+d <- get_all_survey_sets(species = species, ssid = c(48))
+saveRDS(d, "data-raw/comp_work_sets.rds")
 unique(d$survey_abbrev)
-saveRDS(d, "data-raw/jhook_sets.rds")
 dim(filter(d, fishing_event_id == 5883186)) # duplicate?? should be 2 not 4
 
 d <- get_all_survey_samples(species = species, ssid = 48, include_event_info = TRUE)
 unique(d$survey_abbrev)
-saveRDS(d, "data-raw/jhook_samples.rds")
+saveRDS(d, "data-raw/comp_work_samples.rds")
 
 dsamps <- get_all_survey_samples(
   species = species,
-  ssid = c(48, 92),
-  include_event_info = TRUE)
-saveRDS(dsamps, "data-raw/jhook_samples_alljhook.rds")
+  ssid = c(76, 48, 39, 40),
+  include_event_info = TRUE
+)
+saveRDS(dsamps, "data-raw/samples_allinsidesurveys.rds")
 
 d <- get_all_survey_sets(
   species = species,
-  ssid = c(76, 48, 39, 40))
-saveRDS(d, "data-raw/jhook_sets_allinsidesurveys.rds")
+  ssid = c(76, 48, 39, 40)
+)
+saveRDS(d, "data-raw/sets_allinsidesurveys.rds")

@@ -3,6 +3,7 @@ library(ggplot2)
 library(tidyr)
 library(sdmTMB)
 library(stringr)
+library(tidyverse)
 
 species <- "north pacific spiny dogfish"
 
@@ -14,7 +15,9 @@ d |>
   group_by(year) |>
   tally()
 
-d <- d |> filter(grepl("COMPARISON", activity_desc))
+unique(d$hook_desc)
+
+#d <- d |> filter(grepl("COMPARISON", activity_desc))
 
 d$location <- word(d$grouping_desc, 1, sep = "\\,") # note 2024 fishing doesn't have a location
 
@@ -52,7 +55,8 @@ d <- d |> mutate(
 
 d <- filter(d, species_common_name == species) |> distinct()
 
-comp_df <- lapply(unique(d$fishing_event_id), function(i) { # puts the fishing events on the same line
+comp_df <-
+  lapply(unique(d$fishing_event_id), function(i) { # puts the fishing events on the same line
   set_i <- filter(d, fishing_event_id == i)
   df_circle <- filter(d, fishing_event_id == i, survey_abbrev_hooks == "dog_14/0")
   df_jhook <- filter(d, fishing_event_id == i, survey_abbrev_hooks == "dog_12/0")
@@ -108,7 +112,9 @@ final <- sdmTMB::add_utm_columns(
 dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 10)
 
 # intercept, all years
-final |> filter(catch_jhook >0 ) |> tally()
+final |>
+  filter(catch_jhook > 0) |>
+  tally()
 
 mrandom <- sdmTMB(
   cbind(catch_circle, catch_jhook) ~ 1,
@@ -144,10 +150,12 @@ exp(tidy(mrandom, ran.pars = TRUE)$conf.high)
 
 # only 2004
 only2004 <- final |> filter(year == 2004)
-only2004 |> filter(catch_jhook >0 ) |> tally()
+only2004 |>
+  filter(catch_jhook > 0) |>
+  tally()
 m_2004 <- sdmTMB(
   cbind(catch_circle, catch_jhook) ~ 1,
-  mesh= dummy_mesh, spatial = "off",
+  mesh = dummy_mesh, spatial = "off",
   spatiotemporal = "off",
   data = only2004,
   offset = only2004$offset,
@@ -163,7 +171,9 @@ exp(tidy(m_2004, ran.pars = TRUE)$conf.high)
 
 # 2023
 only2023 <- final |> filter(year == 2023)
-only2023 |> filter(catch_jhook >0 ) |> tally()
+only2023 |>
+  filter(catch_jhook > 0) |>
+  tally()
 
 m_2023 <- sdmTMB(
   cbind(catch_circle, catch_jhook) ~ 1,
@@ -177,7 +187,7 @@ m_2023 <- sdmTMB(
 sanity(m_2023)
 m_2023
 
-#overdispersion?
+# overdispersion?
 sum(residuals(m_2023, type = "pearson")^2, na.rm = TRUE) / df.residual(m_2023)
 exp(coef(m_2023))
 exp(tidy(m_2023, ran.pars = TRUE)$conf.low)
@@ -185,7 +195,9 @@ exp(tidy(m_2023, ran.pars = TRUE)$conf.high)
 
 # 2024
 only2024 <- final |> filter(year == 2024)
-only2024 |> filter(catch_jhook > 0 ) |> tally()
+only2024 |>
+  filter(catch_jhook > 0) |>
+  tally()
 
 m_2024 <- sdmTMB(
   cbind(catch_circle, catch_jhook) ~ 1,
@@ -207,7 +219,9 @@ exp(tidy(m_2024, ran.pars = TRUE)$conf.high)
 # 2004 and only second depth to compare values across the comp sets
 d2 <- filter(final, year == 2004)
 d2 <- filter(d2, grouping_desc2 == "SoG Dogfish 56 - 110 m")
-d2 |> filter(catch_jhook > 0 ) |> tally()
+d2 |>
+  filter(catch_jhook > 0) |>
+  tally()
 
 d2model <- sdmTMB(
   cbind(catch_circle, catch_jhook) ~ 1,
@@ -239,14 +253,12 @@ AIC(m_2004)
 AIC(m_2023)
 AIC(mrandom)
 
-all2004 <- paste0(round(exp(coef(m_2004)),2)[1], " (", round(exp(tidy(m_2004, ran.pars = TRUE)$conf.low),2)[1], "-", round(exp(tidy(m_2004, ran.pars = TRUE)$conf.high),2), ")")
+all2004 <- paste0(round(exp(coef(m_2004)), 2)[1], " (", round(exp(tidy(m_2004, ran.pars = TRUE)$conf.low), 2)[1], "-", round(exp(tidy(m_2004, ran.pars = TRUE)$conf.high), 2), ")")
 
-all2004d2 <- paste0(round(exp(coef(d2model)),2)[1], " (", round(exp(tidy(d2model, ran.pars = TRUE)$conf.low),2)[1], "-", round(exp(tidy(d2model, ran.pars = TRUE)$conf.high),2), ")")
+all2004d2 <- paste0(round(exp(coef(d2model)), 2)[1], " (", round(exp(tidy(d2model, ran.pars = TRUE)$conf.low), 2)[1], "-", round(exp(tidy(d2model, ran.pars = TRUE)$conf.high), 2), ")")
 
-m_2023params <- paste0(round(exp(coef(m_2023)),2)[1], " (", round(exp(tidy(m_2023, ran.pars = TRUE)$conf.low),2)[1], "-", round(exp(tidy(m_2023, ran.pars = TRUE)$conf.high),2), ")")
+m_2023params <- paste0(round(exp(coef(m_2023)), 2)[1], " (", round(exp(tidy(m_2023, ran.pars = TRUE)$conf.low), 2)[1], "-", round(exp(tidy(m_2023, ran.pars = TRUE)$conf.high), 2), ")")
 
-all2024 <- paste0(round(exp(coef(m_2024)),2)[1], " (", round(exp(tidy(m_2024, ran.pars = TRUE)$conf.low),2)[1], "-", round(exp(tidy(m_2024, ran.pars = TRUE)$conf.high),2), ")")
+all2024 <- paste0(round(exp(coef(m_2024)), 2)[1], " (", round(exp(tidy(m_2024, ran.pars = TRUE)$conf.low), 2)[1], "-", round(exp(tidy(m_2024, ran.pars = TRUE)$conf.high), 2), ")")
 
-allyears <- paste0(round(exp(coef(mrandom)),2)[1], " (", round(exp(tidy(mrandom, ran.pars = TRUE)$conf.low),2)[1], "-", round(exp(tidy(mrandom, ran.pars = TRUE)$conf.high),2), ")")
-
-
+allyears <- paste0(round(exp(coef(mrandom)), 2)[1], " (", round(exp(tidy(mrandom, ran.pars = TRUE)$conf.low), 2)[1], "-", round(exp(tidy(mrandom, ran.pars = TRUE)$conf.high), 2), ")")
