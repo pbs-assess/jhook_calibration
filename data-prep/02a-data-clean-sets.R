@@ -28,15 +28,70 @@ comp_2004 <- sets |>
 # Ensure the number of fishing events matches the corrected durations
 stopifnot(nrow(comp_2004) == length(duration_2004))
 
+<<<<<<< HEAD
 # Create lookup table
 comp_2004 <- comp_2004 |>
   mutate(duration_2004 = duration_2004) |>
   select(fishing_event_id, duration_2004)
+=======
+comp <- data.frame(location, depth, duration_min, time, fishing_event_id = mock$fishing_event_id)
+depthd <- data.frame(depth = c(1,2,3,4,5), depthm = c("0 - 55 m", "56 - 110 m", "111 - 165 m", "166 - 220 m", "> 220 m"))
+comp <- left_join(comp, depthd)
+comp <- comp |> mutate(grouping_desc = paste0("SoG Dogfish Site ", location, ", Depth Stratum ", depth, ": ", depthm))
+comp <- comp |> dplyr::select(grouping_desc, duration_min, time, fishing_event_id)
+comp$duration_min
+>>>>>>> df123a2989a513bbe6f6b7eda65dbb9e43e8c31f
 
 # Ensure fishing event IDs are unique
 stopifnot(!anyDuplicated(comp_2004$fishing_event_id))
 
+<<<<<<< HEAD
 # Join corrected durations to original dataset
+=======
+onedf <- bind_rows(comp2004d, comp2004q) |>
+ bind_rows(comp2004y)
+# join on fishing_event_id (the vectors above follow mock's time_retrieved
+# order): the Northumberland Channel set (5490376) has an NA grouping_desc in
+# GFBio, so joining on grouping_desc + time silently dropped its soak time
+# (and so the set) from all later analyses
+stopifnot(!anyDuplicated(comp$fishing_event_id))
+onedf2 <- left_join(onedf, dplyr::select(comp, fishing_event_id, duration_min), by = "fishing_event_id")
+stopifnot(!anyNA(onedf2$duration_min))
+onedf2$duration_min
+
+sets <- bind_rows(sets1, onedf2)
+
+test <- filter(sets, year == 2004 & survey_abbrev == "OTHER")
+unique(test$duration_min)
+test <- filter(test, species_common_name == "yelloweye rockfish")
+
+# QA/QC dates and depth--------------------------------
+# create a consistent grouping depth id
+# can use the depth_m column in the model however, may be useful to have a consistent grouping depth id if we change the grid prediction cells to shallow or deep
+
+# check depths
+unique(sets$grouping_desc) # NAs and a 'SOG Dogfish Site'
+unique(sets$grouping_depth_id) # inconsistent
+
+sets_nas <- sets |>
+  filter(is.na(grouping_desc) == TRUE) |>
+  mutate(grouping_desc = case_when(
+    depth_m <= 55 & survey_abbrev %in% c("DOG", "OTHER") ~ "SoG Dogfish 0 - 55 m",
+    depth_m > 55 & depth_m <= 110 & survey_abbrev %in% c("DOG", "OTHER") ~ "SoG Dogfish 56 - 110 m",
+    depth_m > 110 & depth_m <= 165 & survey_abbrev %in% c("DOG", "OTHER") ~ "SoG Dogfish 111 - 165 m",
+    depth_m > 166 & depth_m <= 220 & survey_abbrev %in% c("DOG", "OTHER") ~ "SoG Dogfish 166 - 220 m",
+    depth_m > 220 & survey_abbrev %in% c("DOG", "OTHER") ~ "SoG Dogfish > 200 m",
+    depth_m <= 70 & survey_abbrev == "HBLL INS N" ~ "HBLL IN North, 40 - 70 m",
+    depth_m > 70 & survey_abbrev == "HBLL INS N" ~ "HBLL IN North, 71 - 100 m",
+    depth_m <= 70 & survey_abbrev == "HBLL INS S" ~ "HBLL IN South, 40 - 70 m",
+    depth_m > 70 & survey_abbrev == "HBLL INS S" ~ "HBLL IN South, 71 - 100 m"
+  ))
+
+sets <- bind_rows(sets_nas, filter(sets, is.na(grouping_desc) != TRUE))
+
+unique(sets$grouping_depth_id) # inconsistent
+
+>>>>>>> df123a2989a513bbe6f6b7eda65dbb9e43e8c31f
 sets <- sets |>
   left_join(
     comp_2004,
