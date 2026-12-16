@@ -14,7 +14,9 @@ library(stringr)
 
 species <- "yelloweye rockfish"
 
-dorig <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") |> filter(species_common_name == species) |> distinct()
+dorig <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") |>
+  filter(species_common_name == species) |>
+  distinct()
 d <- dorig |> rename("UTM.lat" = UTM.lon, "UTM.lon" = UTM.lat)
 range(d$UTM.lat)
 range(d$UTM.lon)
@@ -46,7 +48,9 @@ ggplot(d, aes(year, catch_count, colour = hooksize_desc)) +
 
 d <- d |> mutate(survey = ifelse(hooksize_desc == "12/0", "dog-jhook",
   ifelse(hooksize_desc == "14/0", "dog",
-         ifelse(hooksize_desc == "13/0", "hbll", NA))))
+    ifelse(hooksize_desc == "13/0", "hbll", NA)
+  )
+))
 
 ggplot(d, aes(year, catch_count, colour = hooksize_desc)) +
   geom_jitter() +
@@ -74,15 +78,17 @@ range(d$depth_m)
 d <- d |> mutate(
   grouping_desc2 =
     ifelse(depth_m > 0 & depth_m < 55, "SoG Dogfish 0 - 55 m",
-           ifelse(depth_m >= 55 & depth_m < 110, "SoG Dogfish 56 - 110 m",
-                  ifelse(depth_m >= 110 & depth_m < 165, "SoG Dogfish 111 - 165 m",
-                         ifelse(depth_m >= 165 & depth_m < 220, "SoG Dogfish 166 - 220 m",
-                                ifelse(depth_m >= 220, "SoG Dogfish > 200 m",
-                                       NA)
-                  )
-           )
+      ifelse(depth_m >= 55 & depth_m < 110, "SoG Dogfish 56 - 110 m",
+        ifelse(depth_m >= 110 & depth_m < 165, "SoG Dogfish 111 - 165 m",
+          ifelse(depth_m >= 165 & depth_m < 220, "SoG Dogfish 166 - 220 m",
+            ifelse(depth_m >= 220, "SoG Dogfish > 200 m",
+              NA
+            )
+          )
+        )
+      )
     )
-))
+)
 
 ggplot(d, aes(year, catch_count, colour = hooksize_desc)) +
   geom_jitter() +
@@ -98,30 +104,28 @@ d$depth_f <- as.factor(d$grouping_desc2)
 d$survey_f <- as.factor(d$survey)
 d <- d |> mutate(julian_c = julian - mean(julian))
 d <- d |> drop_na(catch_count)
-d <- within(d, survey_f <- relevel(survey_f, ref = "dog"))  #set the baseline survey
+d <- within(d, survey_f <- relevel(survey_f, ref = "dog")) # set the baseline survey
 
 mesh <- sdmTMB::make_mesh(d, c("UTM.lon", "UTM.lat"), cutoff = 10)
 nrow(mesh$loc_xy)
 
-ggplot(data = d, aes(depth_f, catch_count)) + geom_jitter() + facet_wrap(~survey_f)
+ggplot(data = d, aes(depth_f, catch_count)) +
+  geom_jitter() +
+  facet_wrap(~survey_f)
 
-d$catch_prop <- d$catch_count/d$lglsp_hook_count
+d$catch_prop <- d$catch_count / d$lglsp_hook_count
 
 
 mnb2 <- sdmTMB(
-  catch_count ~ survey_f +  poly(julian_c,2), # + depth_f,
+  catch_count ~ survey_f + poly(julian_c, 2), # + depth_f,
   mesh = mesh,
-
   spatiotemporal = "rw",
   time = "year",
   data = d,
   offset = d$offset,
-
   family = nbinom2(),
   spatial = "on",
-
   extra_time = c(1987, 1988, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2006, 2017, 2020),
-
   control = sdmTMBcontrol(multiphase = FALSE)
 )
 
@@ -129,22 +133,18 @@ sanity(mnb2)
 AIC(mnb2)
 tidy(mnb2)
 
-weights <- (d$lglsp_hook_count) #no soak
+weights <- (d$lglsp_hook_count) # no soak
 
 mbb <- sdmTMB(
   catch_prop ~ survey_f + s(julian_c), # + depth_f,
   mesh = mesh,
-
   spatiotemporal = "rw",
   time = "year",
   data = d,
   weights = weights,
-
   family = betabinomial(),
   spatial = "on",
-
   extra_time = c(1987, 1988, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2006, 2017, 2020),
-
   control = sdmTMBcontrol(multiphase = FALSE)
 )
 sanity(mbb)
@@ -153,17 +153,13 @@ tidy(mbb)
 mnb1 <- sdmTMB(
   catch_count ~ survey_f + s(julian_c), # + depth_f,
   mesh = mesh,
-
   spatiotemporal = "rw",
   time = "year",
   data = d,
   offset = d$offset,
-
   family = nbinom1(),
   spatial = "on",
-
   extra_time = c(1987, 1988, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2006, 2017, 2020),
-
   control = sdmTMBcontrol(multiphase = FALSE)
 )
 sanity(mnb1)
@@ -182,12 +178,12 @@ grid_dog <- gfplot::dogfish_grid$grid %>%
 
 grid_dog
 
-#each site is given each of the depth and years factors
-#grid_dog <- replicate_df(grid_dog, "depth_f", unique(d$depth_f))
+# each site is given each of the depth and years factors
+# grid_dog <- replicate_df(grid_dog, "depth_f", unique(d$depth_f))
 grid_dog <- replicate_df(grid_dog, "year", unique(d$year))
 grid_dog$julian <- mean(d$julian)
 grid_dog$julian_c <- 0
-grid_dog$survey_f <- 'dog'
+grid_dog$survey_f <- "dog"
 
 
 pred <- predict(mnb2, grid_dog, return_tmb_object = TRUE, response = TRUE)
@@ -196,6 +192,5 @@ saveRDS(index, file = paste0("output/model-based-index-nbinom2-", species, ".rds
 
 pred <- predict(mnb1, grid_dog, return_tmb_object = TRUE, response = TRUE)
 index <- get_index(pred, bias_correct = TRUE)
-#index <- index |> mutate(model = ifelse(year %in% unique(d$year), "yrs_surved", "yrs_interp"))
+# index <- index |> mutate(model = ifelse(year %in% unique(d$year), "yrs_surved", "yrs_interp"))
 saveRDS(index, file = paste0("output/model-based-index-", species, ".rds"))
-
