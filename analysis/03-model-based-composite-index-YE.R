@@ -22,7 +22,12 @@ range(d$UTM.lon)
 d <- filter(d, !survey_abbrev %in% c("HBLL INS S", "HBLL INS N"))
 unique(d$hooksize_desc)
 d <- filter(d, hooksize_desc != "13/0")
-hbll <- filter(dorig, survey_abbrev %in% c("HBLL INS S", "HBLL INS N"))
+# take HBLL rows from the renamed data so their coordinates match the dogfish
+# rows and the prediction grid (previously taken from dorig, which put the HBLL
+# sets in a separate region with x and y swapped)
+hbll <- dorig |>
+  rename("UTM.lat" = UTM.lon, "UTM.lon" = UTM.lat) |>
+  filter(survey_abbrev %in% c("HBLL INS S", "HBLL INS N"))
 
 jhook_id_keep <- d |>
   filter(hook_desc == "J-HOOK") |>
@@ -34,7 +39,8 @@ circle_id_keep <- d |>
 
 a <- filter(d, fishing_event_id %in% jhook_id_keep)
 b <- filter(d, fishing_event_id %in% circle_id_keep)
-d <- bind_rows(a, b)
+# paired comparative sets are in both a and b, so drop the duplicates
+d <- bind_rows(a, b) |> distinct()
 d <- bind_rows(d, hbll)
 # d <- filter(d, year != 2024) #comp work during HBLL survey timing, if including this include julian date
 unique(d$hooksize_desc)
@@ -67,135 +73,97 @@ d <- d |>
   drop_na(offset_hksoak) |>
   dplyr::select(survey, species_common_name, fishing_event_id, year, hooksize_desc, grouping_depth_id, catch_count, time_deployed, time_begin_retrieval, time_retrieved, lglsp_hook_count, latitude, longitude, depth_m, offset_hksoak, grouping_depth_id, grouping_desc, location, julian, UTM.lat, UTM.lon) |>
   mutate(month = lubridate::month(time_retrieved)) |>
-  mutate(offset = log(offset_hksoak * lglsp_hook_count)) # should include both
+  mutate(offset = offset_hksoak) # offset_hksoak is already log(hooks * soak)
 
-range(d$depth_m)
-
-d <- d |> mutate(
-  grouping_desc2 =
-    ifelse(depth_m > 0 & depth_m < 55, "SoG Dogfish 0 - 55 m",
-           ifelse(depth_m >= 55 & depth_m < 110, "SoG Dogfish 56 - 110 m",
-                  ifelse(depth_m >= 110 & depth_m < 165, "SoG Dogfish 111 - 165 m",
-                         ifelse(depth_m >= 165 & depth_m < 220, "SoG Dogfish 166 - 220 m",
-                                ifelse(depth_m >= 220, "SoG Dogfish > 200 m",
-                                       NA)
-                  )
-           )
-    )
-))
-
-ggplot(d, aes(year, catch_count, colour = hooksize_desc)) +
-  geom_jitter() +
-  facet_wrap(~survey)
-
-grid_dog <- gfplot::dogfish_grid$grid %>%
-  mutate(UTM.lat = X / 1e3, UTM.lon = Y / 1e3) |>
-  distinct()
-
-d$fishing_event_id_f <- as.factor(d$fishing_event_id)
-d$year_f <- as.factor(d$year)
-d$depth_f <- as.factor(d$grouping_desc2)
 d$survey_f <- as.factor(d$survey)
 d <- d |> mutate(julian_c = julian - mean(julian))
 d <- d |> drop_na(catch_count)
-d <- within(d, survey_f <- relevel(survey_f, ref = "dog"))  #set the baseline survey
+d <- within(d, survey_f <- relevel(survey_f, ref = "dog")) # set the baseline survey
+
+# Era intercept: 1986 and 1989 were fished with J-hooks only, so the J-hook
+# coefficient and the abundance level in those years are confounded. Without a
+# free intercept for that era, the temporal smoother (which favours continuity
+# across the 1989-2003 gap) feeds into the J-hook coefficient. With it, the
+# J-hook coefficient is informed only by the paired comparative sets.
+d$old_era <- as.integer(d$year < 1990) # 2003 HBLL sets are in the new era
+stopifnot(all(d$survey[d$old_era == 1] == "dog-jhook"))
 
 mesh <- sdmTMB::make_mesh(d, c("UTM.lon", "UTM.lat"), cutoff = 10)
-nrow(mesh$loc_xy)
+all_years <- seq(min(d$year), max(d$year))
+missing_years <- setdiff(all_years, unique(d$year))
 
-ggplot(data = d, aes(depth_f, catch_count)) + geom_jitter() + facet_wrap(~survey_f)
+# Random walk year effect with a lognormal prior on its SD (mode at 0.3) to
+# keep it off zero; IID spatiotemporal fields. collapse_spatial_variance drops
+# a field whose SD goes to zero (here the IID spatiotemporal field).
+sdlog <- 0.5
+sigma_V_prior <- lognormal_prior(log(0.3) + sdlog^2, sdlog)
 
-d$catch_prop <- d$catch_count/d$lglsp_hook_count
+fit_index <- function(family, temporal = c("rw_year", "rw_field")) {
+  temporal <- match.arg(temporal)
+  rw_year <- temporal == "rw_year"
+  sdmTMB(
+    catch_count ~ survey_f + old_era + s(julian_c),
+    data = d,
+    mesh = mesh,
+    offset = d$offset,
+    family = family,
+    time = "year",
+    spatial = "on",
+    spatiotemporal = if (rw_year) "iid" else "rw",
+    time_varying = if (rw_year) ~1,
+    time_varying_type = "rw0",
+    priors = if (rw_year) sdmTMBpriors(sigma_V = sigma_V_prior) else sdmTMBpriors(),
+    extra_time = missing_years,
+    control = sdmTMBcontrol(multiphase = FALSE, collapse_spatial_variance = TRUE)
+  )
+}
 
-
-mnb2 <- sdmTMB(
-  catch_count ~ survey_f +  poly(julian_c,2), # + depth_f,
-  mesh = mesh,
-
-  spatiotemporal = "rw",
-  time = "year",
-  data = d,
-  offset = d$offset,
-
-  family = nbinom2(),
-  spatial = "on",
-
-  extra_time = c(1987, 1988, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2006, 2017, 2020),
-
-  control = sdmTMBcontrol(multiphase = FALSE)
-)
-
-sanity(mnb2)
-AIC(mnb2)
-tidy(mnb2)
-
-weights <- (d$lglsp_hook_count) #no soak
-
-mbb <- sdmTMB(
-  catch_prop ~ survey_f + s(julian_c), # + depth_f,
-  mesh = mesh,
-
-  spatiotemporal = "rw",
-  time = "year",
-  data = d,
-  weights = weights,
-
-  family = betabinomial(),
-  spatial = "on",
-
-  extra_time = c(1987, 1988, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2006, 2017, 2020),
-
-  control = sdmTMBcontrol(multiphase = FALSE)
-)
-sanity(mbb)
-AIC(mbb)
-tidy(mbb)
-mnb1 <- sdmTMB(
-  catch_count ~ survey_f + s(julian_c), # + depth_f,
-  mesh = mesh,
-
-  spatiotemporal = "rw",
-  time = "year",
-  data = d,
-  offset = d$offset,
-
-  family = nbinom1(),
-  spatial = "on",
-
-  extra_time = c(1987, 1988, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2006, 2017, 2020),
-
-  control = sdmTMBcontrol(multiphase = FALSE)
-)
+mnb1 <- fit_index(nbinom1())
+mnb2 <- fit_index(nbinom2())
 sanity(mnb1)
+sanity(mnb2)
+aic <- c(nbinom1 = AIC(mnb1), nbinom2 = AIC(mnb2))
+aic
+m <- list(nbinom1 = mnb1, nbinom2 = mnb2)[[names(which.min(aic))]]
+tidy(m, conf.int = TRUE)
+tidy(m, "ran_pars", conf.int = TRUE)
 
-AIC(mnb1)
-AIC(mnb2)
+# sensitivity: random walk spatiotemporal field instead (no year effect)
+m_rwfield <- fit_index(family(m), "rw_field")
+sanity(m_rwfield)
 
+# model-implied calibration factor: rho = exp(-b_jhook)
+implied_rho <- function(fit, label) {
+  b <- tidy(fit, conf.int = TRUE) |> filter(term == "survey_fdog-jhook")
+  tibble(species = species, model = label, rho = exp(-b$estimate),
+    lwr = exp(-b$conf.high), upr = exp(-b$conf.low))
+}
+rho_tab <- bind_rows(
+  implied_rho(m, "RW year + IID fields"),
+  implied_rho(m_rwfield, "RW field")
+)
+rho_tab
 
-mnb1$sd_report
-
-saveRDS(mnb1, file = paste0("output/model-based-calibration", species, ".rds"))
+saveRDS(m, file = paste0("output/model-based-calibration", species, ".rds"))
+saveRDS(list(aic = aic, rho = rho_tab), file = paste0("output/model-based-summary-", species, ".rds"))
 
 grid_dog <- gfplot::dogfish_grid$grid %>%
   mutate(UTM.lat = X / 1e3, UTM.lon = Y / 1e3) |>
   distinct()
-
-grid_dog
-
-#each site is given each of the depth and years factors
-#grid_dog <- replicate_df(grid_dog, "depth_f", unique(d$depth_f))
-grid_dog <- replicate_df(grid_dog, "year", unique(d$year))
-grid_dog$julian <- mean(d$julian)
+grid_dog <- replicate_df(grid_dog, "year", all_years)
 grid_dog$julian_c <- 0
-grid_dog$survey_f <- 'dog'
+grid_dog$survey_f <- "dog"
+grid_dog$old_era <- as.integer(grid_dog$year < 1990)
 
+# 1990-2002 are on the new-era level and so are not interpretable: the step
+# between eras is a free parameter. Flag them so they are not plotted.
+flag_years <- function(index) {
+  mutate(index, era = ifelse(year < 1990, "J-hook era", "circle-hook era"),
+    show = year < 1990 | year >= 2003)
+}
 
-pred <- predict(mnb2, grid_dog, return_tmb_object = TRUE, response = TRUE)
-index <- get_index(pred, bias_correct = TRUE)
-saveRDS(index, file = paste0("output/model-based-index-nbinom2-", species, ".rds"))
-
-pred <- predict(mnb1, grid_dog, return_tmb_object = TRUE, response = TRUE)
-index <- get_index(pred, bias_correct = TRUE)
-#index <- index |> mutate(model = ifelse(year %in% unique(d$year), "yrs_surved", "yrs_interp"))
+index <- get_index(m, newdata = grid_dog, bias_correct = TRUE) |> flag_years()
 saveRDS(index, file = paste0("output/model-based-index-", species, ".rds"))
 
+index_rwfield <- get_index(m_rwfield, newdata = grid_dog, bias_correct = TRUE) |> flag_years()
+saveRDS(index_rwfield, file = paste0("output/model-based-index-rwfield-", species, ".rds"))
