@@ -13,8 +13,9 @@ d <- d |>
 
 gg <- ggplot(d, aes(year, cpue, group = survey_abbrev, colour = survey_abbrev)) +
   geom_point() +
-  geom_line() +
+  geom_line(lwd = 2) +
+  scale_colour_viridis_d() +
   facet_wrap(~species_common_name) +
   theme_classic()
-
+gg
 ggsave("figures/design-based-hbll-index.png", gg, width = 8, height = 4)
