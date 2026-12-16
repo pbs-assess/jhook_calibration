@@ -248,9 +248,10 @@ final <- final |>
     survey_sep %in% c("dog", "dog comp") ~ "dog"
   ))
 
-
+#NOTE the deployed and retrieved times are in the tech report and could be added to GFbio
+# they are 2 hours
 final <- final |>
-  mutate(duration_min2 = ifelse(year %in% c(2005) & survey_abbrev == "DOG", 120, duration_min)) # safe to assume these are ~2 hours
+  mutate(duration_min2 = ifelse(year %in% c(2005) & survey_abbrev == "DOG", 120, duration_min))
 
 test <- filter(final, year == 2004)
 test$duration_min
