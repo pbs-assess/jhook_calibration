@@ -1,6 +1,6 @@
 # length data from earlier years?
 
-samps <- readRDS("data-raw/jhook_samples_alljhook.rds")
+samps <- readRDS("data-raw/samples_allinsidesurveys.rds")
 
 id_keep <- samps |>
   filter(hook_desc == "J-HOOK") |>
