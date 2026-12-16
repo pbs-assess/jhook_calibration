@@ -1,7 +1,6 @@
 library(tidyverse)
 
 d <- readRDS("data-raw/wrangled-hbll-dog-sets.rds") #|> filter(reason_desc != "BIOLOGICAL SAMPLING")
-# d <- d |> filter(grepl("COMPARISON", activity_desc))
 sort(unique(d$year))
 
 d <- d |> mutate(survey_abbrev = ifelse(survey_abbrev %in% c("HBLL INS S", "HBLL INS N"), "HBLL INS N & S",
@@ -111,4 +110,3 @@ cv2 <- cowplot::plot_grid(
 
 cv2
 ggsave("figures/raw_data.jpg", cv2, width = 7, height = 9)
-# ggsave("figures/model-index-rockfish.jpg", cv, width = 7, height =3)
