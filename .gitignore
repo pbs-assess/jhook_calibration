@@ -11,3 +11,7 @@ output/
 data-raw/
 data-generated/*.rds
 data-raw/jhook_sets_allspecies.rds
+data-raw/*.rds
+data-generated/*.rds
+data-prep/*.rds
+output/*.rds
