@@ -1,55 +1,75 @@
+# library -----------------------------------------------------------------
+library(sf)
+library(ggplot2)
 library(tidyverse)
-library(lubridate)
+library(sp)
+
+
+# load data
 
 sets <- readRDS("data-raw/sets_allinsidesurveys.rds")
 
-# correct 2004 soak time from the 2005 technical report -------------------
 
-duration_2004 <- c(
-  124, 144, 167, 121,
-  128, 178, 129, 130,
-  132, 179, 107,
-  126, 136, 132, 143,
-  139, 135, 131, 122,
-  128, 128, 96, 84
-)
+# fix 2004 soak times  --------
 
-# Identify unique 2004 comparative fishing events
-comp_2004 <- sets |>
-  filter(
-    year == 2004,
-    survey_abbrev == "OTHER",
-    species_common_name == "north pacific spiny dogfish",
-    hook_desc == "J-HOOK"
-  ) |>
-  distinct(fishing_event_id, time_retrieved) |>
+# !!!!soak times are not in the this database but are in the 2005 tech report
+# pulled the data from the tech report
+# should get this fixed in GFBio
+
+sets <- sets |> mutate(time = format(sets$time_retrieved, "%H:%M:%S"))
+sets1 <- sets |>
+  mutate(erase = ifelse(year == 2004 & survey_abbrev == "OTHER", "erase", "keep")) |>
+  filter(erase == "keep") |>
+  dplyr::select(-erase)
+
+mock <- sets |>
+  filter(year == 2004 & survey_abbrev == "OTHER") |>
+  filter(species_common_name == "north pacific spiny dogfish") |>
+  dplyr::select(-duration_min) |>
+  arrange(time_retrieved) |>
+  filter(hook_desc == "J-HOOK") |>
+  dplyr::select(-species_common_name, -catch_count) |>
+  distinct()
+
+comp2004d <- sets |>
+  filter(year == 2004 & survey_abbrev == "OTHER") |>
+  filter(species_common_name == "north pacific spiny dogfish") |>
+  dplyr::select(-duration_min) |>
   arrange(time_retrieved)
 
-# Ensure the number of fishing events matches the corrected durations
-stopifnot(nrow(comp_2004) == length(duration_2004))
+comp2004q <- sets |>
+  filter(year == 2004 & survey_abbrev == "OTHER") |>
+  filter(species_common_name == "quillback rockfish") |>
+  dplyr::select(-duration_min) |>
+  arrange(time_retrieved)
 
-<<<<<<< HEAD
-# Create lookup table
-comp_2004 <- comp_2004 |>
-  mutate(duration_2004 = duration_2004) |>
-  select(fishing_event_id, duration_2004)
-=======
+comp2004y <- sets |>
+  filter(year == 2004 & survey_abbrev == "OTHER") |>
+  filter(species_common_name == "yelloweye rockfish") |>
+  dplyr::select(-duration_min) |>
+  arrange(time_retrieved)
+
+# comp2004d <- comp2004d |> dplyr::select(time_retrieved, grouping_desc, duration_min, latitude, longitude) |> distinct()
+# comp2004d <- comp2004d |> dplyr::select(time_retrieved) |> mutate(time_retrieved = as.POSIXct(time_retrieved, format("%H:%M:%S"), tz = "UTC"))
+# comp2004d <- comp2004d %>% arrange(time_retrieved)
+# comp2004d <- comp2004 |> mutate(time = format(comp2004d$time_retrieved, "%H:%M:%S"))
+time <- format(mock$time_retrieved, "%H:%M:%S")
+location <- c("Hornby Island", "Hornby Island", "Hornby Island", "Hornby Island", "Sinclair Bank", "Sinclair Bank", "Sinclair Bank", "Sinclair Bank", "Epsom Point", "Epsom Point", "Epsom Point", "Halibut Bank", "Halibut Bank", "Halibut Bank", "Halibut Bank", "Porlier Pass", "Porlier Pass", "Porlier Pass", "Porlier Pass", "Active Pass", "Active Pass", "Active Pass", "Northumberland Channel")
+depth <- c(1, 2, 3, 4, 4, 3, 2, 1, 4, 2, 1, 3, 3, 4, 2, 4, 3, 1, 2, 5, 4, 5, NA)
+duration_min <- c(124, 144, 167, 121, 128, 178, 129, 130, 132, 179, 107, 126, 136, 132, 143, 139, 135, 131, 122, 128, 128, 96, 84)
+# time = time
+
 comp <- data.frame(location, depth, duration_min, time, fishing_event_id = mock$fishing_event_id)
-depthd <- data.frame(depth = c(1,2,3,4,5), depthm = c("0 - 55 m", "56 - 110 m", "111 - 165 m", "166 - 220 m", "> 220 m"))
+depthd <- data.frame(depth = c(1, 2, 3, 4, 5), depthm = c("0 - 55 m", "56 - 110 m", "111 - 165 m", "166 - 220 m", "> 220 m"))
 comp <- left_join(comp, depthd)
 comp <- comp |> mutate(grouping_desc = paste0("SoG Dogfish Site ", location, ", Depth Stratum ", depth, ": ", depthm))
 comp <- comp |> dplyr::select(grouping_desc, duration_min, time, fishing_event_id)
 comp$duration_min
->>>>>>> df123a2989a513bbe6f6b7eda65dbb9e43e8c31f
 
-# Ensure fishing event IDs are unique
-stopifnot(!anyDuplicated(comp_2004$fishing_event_id))
 
-<<<<<<< HEAD
-# Join corrected durations to original dataset
-=======
 onedf <- bind_rows(comp2004d, comp2004q) |>
- bind_rows(comp2004y)
+  bind_rows(comp2004y)
+
 # join on fishing_event_id (the vectors above follow mock's time_retrieved
 # order): the Northumberland Channel set (5490376) has an NA grouping_desc in
 # GFBio, so joining on grouping_desc + time silently dropped its soak time
@@ -91,267 +111,156 @@ sets <- bind_rows(sets_nas, filter(sets, is.na(grouping_desc) != TRUE))
 
 unique(sets$grouping_depth_id) # inconsistent
 
->>>>>>> df123a2989a513bbe6f6b7eda65dbb9e43e8c31f
 sets <- sets |>
-  left_join(
-    comp_2004,
-    by = "fishing_event_id"
-  ) |>
-  mutate(
-    duration_min2 = coalesce(duration_2004, duration_min)
-  ) |>
-  select(-duration_2004)
+  mutate(grouping_depth_id = case_when(
+    grouping_desc == "SoG Dogfish 0 - 55 m" ~ 1L,
+    grouping_desc == "SoG Dogfish 56 - 110 m" ~ 2L,
+    grouping_desc == "SoG Dogfish 111 - 165 m" ~ 3L,
+    grouping_desc == "SoG Dogfish 166 - 220 m" ~ 4L,
+    grouping_desc == "SoG Dogfish > 220 m" ~ 5L,
+    grouping_desc == "HBLL IN North, 40 - 70 m" ~ 1,
+    grouping_desc == "HBLL IN South, 40 - 70 m" ~ 1,
+    grouping_desc == "HBLL IN North, 71 - 100 m" ~ 2,
+    grouping_desc == "HBLL IN South, 71 - 100 m" ~ 2
+  ))
 
+# check
+sets |>
+  filter(grouping_desc == "SoG Dogfish Site") # none, fixed now
+unique(sets$grouping_depth_id) # good
 
+# still NAs - WHY
+sets |>
+  filter(is.na(grouping_desc) == TRUE) # all depths are in there
 
-# depth - do I need this? -------------------------------------------------
+test <- filter(sets, year == 2004)
+unique(test$activity_desc)
+
+# QA/QC soak time  -----------------------------------------------------
+
+sets$duration_min
 
 sets <- sets |>
   mutate(
-    grouping_depth_id = case_when(
+    retrieve = as.Date(time_begin_retrieval, format = "%Y-%m-%d h:m:s"),
+    deployed = as.Date(time_deployed, format = "%Y-%m-%d h:m:s"),
+    month = lubridate::month(retrieve),
+    dmy = lubridate::ymd(retrieve),
+    julian = lubridate::yday(retrieve),
+    week = lubridate::week(retrieve)
+  )
 
-      # SoG Dogfish surveys
-      survey_abbrev %in% c("DOG", "OTHER") &
-        depth_m <= 55 ~ 1L,
+# some soaks are NA - fix this!
+sets |>
+  filter(is.na(duration_min) == TRUE) # 45
 
-      survey_abbrev %in% c("DOG", "OTHER") &
-        depth_m <= 110 ~ 2L,
+sets |>
+  filter(is.na(duration_min) == TRUE) |>
+  distinct(fishing_event_id, .keep_all = TRUE) |>
+  tally() # 44 fishing events are missing soak times as the deployment time wasn't recorded
 
-      survey_abbrev %in% c("DOG", "OTHER") &
-        depth_m <= 165 ~ 3L,
+sets |>
+  filter(is.na(duration_min)) |>
+  filter(species_common_name == "north pacific spiny dogfish") |>
+  distinct(fishing_event_id, .keep_all = TRUE) |>
+  group_by(year) |>
+  tally() # lots of 2005s missing too soak time should have been consistently 2 hours at this time, the time_end_deployment was not recorded in 2005
 
-      survey_abbrev %in% c("DOG", "OTHER") &
-        depth_m <= 220 ~ 4L,
-
-      survey_abbrev %in% c("DOG", "OTHER") &
-        depth_m > 220 ~ 5L,
-
-      # HBLL surveys
-      survey_abbrev %in% c("HBLL INS N", "HBLL INS S") &
-        depth_m <= 70 ~ 1L,
-
-      survey_abbrev %in% c("HBLL INS N", "HBLL INS S") &
-        depth_m > 70 ~ 2L,
-
-      TRUE ~ NA_integer_
+# 2005 was two hour soak so I am going to add that in (add in mins)
+# other missing soak times with remain NA as I don't know what happened there
+sets <- sets |>
+  mutate(
+    duration_min = case_when(
+      year == 2005 & is.na(duration_min) ~ 120,
+      TRUE ~ duration_min
     )
   )
 
-
-# missing soak times ------------------------------------------------------
-
-
-sets <- sets |>
-  mutate(
-
-    # Dates
-    retrieve = as.Date(time_begin_retrieval),
-    deployed = as.Date(time_deployed),
-
-    # Temporal variables
-    month = month(retrieve),
-    day = day(retrieve),
-    dmy = retrieve,
-    julian = yday(retrieve),
-    week = week(retrieve),
-
-    # Replace missing 2005 DOG soak times with 120 minutes, drop these as I don't know what happened here
-    # duration_min2 = case_when(
-    #   year == 2005 &
-    #     survey_abbrev == "DOG" &
-    #     is.na(duration_min2) ~ 120,
-
-    #  TRUE ~ duration_min2
-    # )
-  )
+sets |>
+  filter(is.na(duration_min)) |>
+  filter(species_common_name == "north pacific spiny dogfish") |>
+  distinct(fishing_event_id, .keep_all = TRUE) |>
+  group_by(year) |>
+  tally()
 
 
+# Add grouping code for survey ---------------------------------------------
 
-# classify survey types ---------------------------------------------------
-
+# this is so I can look at trends through time, designed based, that don't include the comp work
+comp_activity <- "DOGFISH GEAR/TIMING COMPARISON SURVEYS"
 
 final <- sets |>
   mutate(
-
-    # Identify comparative fishing activity
-    comparison = activity_desc ==
-      "DOGFISH GEAR/TIMING COMPARISON SURVEYS",
-
-    # Separate survey classifications
     survey_sep = case_when(
-
       # HBLL surveys
-      survey_abbrev == "HBLL INS S" ~ "HBLL INS S",
-      survey_abbrev == "HBLL INS N" ~ "HBLL INS N",
+      survey_abbrev %in% c("HBLL INS S", "HBLL INS N") ~ survey_abbrev,
 
-      # Historical dogfish J-hook surveys
+      # Historical dogfish surveys
       year %in% c(1986, 1989) ~ "dog-jhook",
-
-      # Dedicated dogfish surveys
       year %in% c(2005, 2008, 2011, 2014, 2019) &
         survey_abbrev == "DOG" ~ "dog",
 
       # 2004 comparative survey
-      year == 2004 &
-        survey_abbrev == "OTHER" &
+      year == 2004 & survey_abbrev == "OTHER" &
+        hooksize_desc == "12/0" ~ "dog-jhook",
+      year == 2004 & survey_abbrev == "OTHER" &
         hooksize_desc == "14/0" ~ "dog comp",
 
-      year == 2004 &
-        survey_abbrev == "OTHER" &
+      # 2023 J-hook comparative survey
+      year == 2023 & activity_desc == comp_activity &
         hooksize_desc == "12/0" ~ "dog-jhook",
 
-      # 2019, 2022 and 2023 comparative surveys
+      # 2019, 2022, and 2023 comparative surveys
       year %in% c(2019, 2022, 2023) &
-        comparison &
+        activity_desc == comp_activity &
+        (year != 2023 | month %in% 8:10) &
         hooksize_desc == "13/0" ~ "hbll comp",
-
       year %in% c(2019, 2022, 2023) &
-        comparison &
+        activity_desc == comp_activity &
+        (year != 2023 | month %in% 8:10) &
         hooksize_desc == "14/0" ~ "dog comp",
-
-      # 2023 J-hook comparison
-      year == 2023 &
-        comparison &
-        hooksize_desc == "12/0" ~ "dog-jhook",
-
       TRUE ~ NA_character_
-    ),
-
-    # Combine surveys for abundance modelling
-    survey_lumped = case_when(
-
-      survey_sep %in% c(
-        "HBLL INS S",
-        "HBLL INS N",
-        "hbll comp"
-      ) ~ "hbll",
-
-      survey_sep == "dog-jhook" ~ "dog-jhook",
-
-      survey_sep %in% c(
-        "dog",
-        "dog comp"
-      ) ~ "dog",
-
-      TRUE ~ NA_character_
-    )
-
-  ) |>
-  select(-comparison)
-
-
-# classify seasons --------------------------------------------------------
-
-final <- final |>
-  mutate(
-    season = case_when(
-      is.na(week) ~ NA_character_,
-      week %in% 12:25 ~ "2",
-      week %in% 26:38 ~ "3",
-      week %in% 39:51 ~ "4",
-      TRUE ~ "1"
     )
   )
 
 
+# add season based on week of survey and definitions above
 
-# calculate CPUE and model offsets ----------------------------------------
+
+# spring <- seq(12, 25, 1)
+# summer <- seq(26, 38, 1)
+# winter <- c(seq(1, 11, 1), 52)
+# fall <- seq(39, 51, 1)
 
 final <- final |>
-  filter(
-    !is.na(usability_code),
-    usability_code != 0,
-    !is.na(lglsp_hook_count),
-    lglsp_hook_count > 0
-  ) |>
-  mutate(
+  mutate(season = ifelse(week %in% 12:25, "2",
+                         ifelse(week %in% 26:38, "3",
+                                ifelse(week %in% 39:51, "4", "1"))))
 
-    # Catch per hook-minute
-    cpue = if_else(
-      !is.na(duration_min2) & duration_min2 > 0,
-      catch_count / (lglsp_hook_count * duration_min2),
-      NA_real_
-    ),
-
-    # Offset for hook count
-    offset = log(lglsp_hook_count),
-
-    # Offset for hook count multiplied by soak time
-    offset_hksoak = if_else(
-      !is.na(duration_min2) & duration_min2 > 0,
-      log(lglsp_hook_count * duration_min2),
-      NA_real_
-    ),
-
-    # Log bottom depth
-    log_botdepth = if_else(
-      !is.na(depth_m) & depth_m > 0,
-      log(depth_m),
-      NA_real_
-    )
-  )
+# Put the different surveys into a model and account for julian date after (the seasonal component of the comparison work)
+final <- final |>
+  mutate(survey_lumped = case_when(
+    survey_sep %in% c("HBLL INS S", "HBLL INS N", "hbll", "hbll comp") ~ "hbll",
+    survey_sep == "dog-jhook" ~ "dog-jhook",
+    survey_sep %in% c("dog", "dog comp") ~ "dog"
+  ))
 
 
+final <- final |>
+  mutate(duration_min2 = ifelse(year %in% c(2005) & survey_abbrev == "DOG", 120, duration_min)) # safe to assume these are ~2 hours
 
-# QA/QC -------------------------------------------------------------------
+test <- filter(final, year == 2004)
+test$duration_min
+test$lglsp_hook_count
 
-# Number of observations by year and survey
-final |>
-  count(year, survey_sep, survey_lumped) |>
-  print(n = Inf)
+x <- filter(final, is.na(duration_min2) == TRUE)
 
-# Missing soak times by year and survey
-final |>
-  filter(is.na(duration_min2)) |>
-  distinct(fishing_event_id, .keep_all = TRUE) |>
-  count(year, survey_abbrev) |>
-  print(n = Inf)
+final <- final |> mutate(cpue = catch_count / (lglsp_hook_count * duration_min2))
+# final <- filter(final, usability_code != 0) #you lose the jhook is you do this
+final <- filter(final, lglsp_hook_count != 0)
 
-# Missing depth classifications
-final |>
-  filter(is.na(grouping_depth_id)) |>
-  count(year, survey_abbrev) |>
-  print(n = Inf)
+final$offset_hksoak <- log(final$lglsp_hook_count * final$duration_min2) # nas created, thats ok
+final$offset <- log(final$lglsp_hook_count)
+final$log_botdepth <- log(final$depth_m)
 
-# Check 2004 corrected soak times
-final |>
-  filter(
-    year == 2004,
-    survey_abbrev == "OTHER"
-  ) |>
-  distinct(
-    fishing_event_id,
-    duration_min2
-  ) |>
-  arrange(fishing_event_id) |>
-  print(n = Inf)
-
-# Number of observations by year, survey and species
-final |>
-  count(year, survey_lumped, species_common_name) |>
-  print(n = Inf)
-
-# Check non-positive soak times
-final |>
-  filter(!is.na(duration_min2), duration_min2 <= 0) |>
-  count(year, survey_abbrev) |>
-  print(n = Inf)
-
-# Check missing survey classifications
-final |>
-  filter(is.na(survey_sep)) |>
-  count(year, survey_abbrev, activity_desc, hooksize_desc) |>
-  print(n = Inf)
-
-
-#save
-dir.create(
-  "data-generated",
-  showWarnings = FALSE,
-  recursive = TRUE
-)
-
-saveRDS(
-  final,
-  "data-generated/dogfish_sets_cleaned_getall.rds"
-)
+saveRDS(final, "data-generated/dogfish_sets_cleaned_getall.rds")
