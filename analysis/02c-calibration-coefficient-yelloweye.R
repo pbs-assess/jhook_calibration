@@ -20,7 +20,7 @@ d <- filter(d, fishing_event_id %in% id_keep) |>
   arrange(year, fishing_event_id, survey_abbrev) |>
   drop_na(offset_hksoak) |>
   dplyr::select(species_common_name, year, fishing_event_id, year, hooksize_desc, grouping_depth_id, catch_count, time_deployed, time_begin_retrieval, time_retrieved, lglsp_hook_count, latitude, longitude, depth_m, offset_hksoak, grouping_depth_id, grouping_desc, location) |>
-  mutate(offset = log(offset_hksoak * lglsp_hook_count))
+  mutate(offset = offset_hksoak) # offset_hksoak is already log(hooks * soak)
 
 d <- d |> mutate(survey_abbrev_hooks = ifelse(hooksize_desc == "14/0", "dog_14/0", "dog_12/0"))
 d <- d |> mutate(
@@ -74,7 +74,7 @@ dummy_mesh <- sdmTMB::make_mesh(final, c("UTM.lon", "UTM.lat"), n_knots = 10)
 # 2004
 d2004 <- final |> filter(year == 2004)
 d2004 |> filter(catch_jhook >0) |> tally()
-#only two pos sets on J-hooks
+# three positive sets on J-hooks (incl. Northumberland Channel set 5490376)
 
 m2004 <- sdmTMB(
   cbind(catch_circle, catch_jhook) ~ 1,
@@ -149,7 +149,7 @@ params2004
 #2023 - NA
 
 #2024
-params2024 <- paste0(round(exp(coef(m2024)), 2)[1], " (", round(exp(tidy(m2004, ran.pars = TRUE)$conf.low), 2)[1], "-", round(exp(tidy(m2024, ran.pars = TRUE)$conf.high), 2), ")")
+params2024 <- paste0(round(exp(coef(m2024)), 2)[1], " (", round(exp(tidy(m2024, ran.pars = TRUE)$conf.low), 2)[1], "-", round(exp(tidy(m2024, ran.pars = TRUE)$conf.high), 2), ")")
 params2024
 
 paramsall <- paste0(round(exp(coef(m_all)), 2)[1], " (", round(exp(tidy(m_all, ran.pars = TRUE)$conf.low), 2)[1], "-", round(exp(tidy(m_all, ran.pars = TRUE)$conf.high), 2), ")")
