@@ -44,17 +44,23 @@ depth <- c(1,2,3,4,4,3,2,1,4,2,1,3,3,4,2,4,3,1,2,5,4,5,NA)
 duration_min <- c(124, 144, 167, 121, 128, 178, 129, 130, 132, 179, 107, 126, 136, 132, 143, 139, 135, 131, 122, 128, 128, 96, 84)
 #time = time
 
-comp <- data.frame(location, depth, duration_min, time)
+comp <- data.frame(location, depth, duration_min, time, fishing_event_id = mock$fishing_event_id)
 depthd <- data.frame(depth = c(1,2,3,4,5), depthm = c("0 - 55 m", "56 - 110 m", "111 - 165 m", "166 - 220 m", "> 220 m"))
 comp <- left_join(comp, depthd)
 comp <- comp |> mutate(grouping_desc = paste0("SoG Dogfish Site ", location, ", Depth Stratum ", depth, ": ", depthm))
-comp <- comp |> dplyr::select(grouping_desc, duration_min, time)
+comp <- comp |> dplyr::select(grouping_desc, duration_min, time, fishing_event_id)
 comp$duration_min
 
 
 onedf <- bind_rows(comp2004d, comp2004q) |>
  bind_rows(comp2004y)
-onedf2 <- left_join(onedf, comp)
+# join on fishing_event_id (the vectors above follow mock's time_retrieved
+# order): the Northumberland Channel set (5490376) has an NA grouping_desc in
+# GFBio, so joining on grouping_desc + time silently dropped its soak time
+# (and so the set) from all later analyses
+stopifnot(!anyDuplicated(comp$fishing_event_id))
+onedf2 <- left_join(onedf, dplyr::select(comp, fishing_event_id, duration_min), by = "fishing_event_id")
+stopifnot(!anyNA(onedf2$duration_min))
 onedf2$duration_min
 
 sets <- bind_rows(sets1, onedf2)
