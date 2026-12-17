@@ -9,13 +9,26 @@ library(dplyr)
 library(tidyr)
 sf::sf_use_s2(FALSE)
 
-sets <- readRDS("data-raw/jhook_sets_clean.rds")
-samps <- readRDS("data-raw/jhook_samples_clean.rds")
+#sets <- readRDS("data-raw/jhook_sets_clean.rds")
+#samps <- readRDS("data-raw/jhook_samples_clean.rds")
 
-saveRDS(samps2, "data-raw/jhook_sampsall_clean.rds")
+samps <- readRDS("data-raw/comp_work_samples.rds")
+sets <- readRDS( "data-raw/comp_work_sets.rds")
 
+id_keep <- sets |>
+  filter(hook_desc == "J-HOOK") |>
+  pull(fishing_event_id)
+
+sets <- filter(sets, fishing_event_id %in% id_keep) |>
+  arrange(year, fishing_event_id, survey_abbrev) |>
+  filter(!year %in% c(1986, 1989, 2004))
+
+samps <- filter(samps, fishing_event_id %in% id_keep) |>
+  arrange(year, fishing_event_id, survey_abbrev) |>
+  filter(!year %in% c(1986, 1989, 2004))
 
 glimpse(sets)
+unique(sets$year)
 
 sets |>
   filter(species_common_name == "quillback rockfish") |>
