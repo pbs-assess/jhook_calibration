@@ -48,6 +48,8 @@ header_cols <- c("Time set deployed", "Year", "Hook type", rotated_species_cols)
 # Add \addlinespace after each set pair (every even row except the final row)
 set_end_rows <- seq(2, nrow(count_df) - 1, by = 2)
 
+count_df <- count_df |> mutate(hook_desc = str_to_title(hook_desc))
+
 out_tbl <- count_df |>
   knitr::kable(
     format = "latex",
