@@ -1,3 +1,8 @@
+library(dplyr)
+library(tidyr)
+library(stringr)
+library(kableExtra)
+
 d <- readRDS("data-raw/comp_work_sets_allspecies.rds")
 
 glimpse(d)
@@ -18,7 +23,7 @@ d_clean <- filter(d, fishing_event_id %in% id_keep) |>
 
 species_cols <- d_clean |>
   distinct(species_common_name) |>
-  arrange(species_common_name) |>
+  #arrange(species_common_name) |>
   pull(species_common_name)
 
 count_wide <- d_clean |>
@@ -35,17 +40,32 @@ count_wide <- d_clean |>
 count_df <- data.frame(count_wide, check.names = FALSE)
 count_df[is.na(count_df)] <- " "
 
-# Build column headers dynamically without hardcoding species names
-header_cols <- c("Time set deployed", "Year", "Hook type", species_cols)
+rotated_species_cols <- sprintf("\\rotatebox{90}{\\textbf{%s}}", species_cols)
 
-count_df |>
+# Build column headers dynamically without hardcoding species names
+header_cols <- c("Time set deployed", "Year", "Hook type", rotated_species_cols)
+
+# Add \addlinespace after each set pair (every even row except the final row)
+set_end_rows <- seq(2, nrow(count_df) - 1, by = 2)
+
+out_tbl <- count_df |>
   knitr::kable(
     format = "latex",
     col.names = header_cols,
+    escape = FALSE,
     booktabs = TRUE,
     align = "c",
-    caption = "Total catch in pieces by set and hook type of all species encountered in the J-hook and circle hook comparative set in 2023 and 2024.",
-    label = "model-configs"
+    caption = "Total catch in pieces by set and hook type of all species encountered on the J-hook and circle hook comparative set in 2023 and 2024.",
+    label = "tab:species-catch"
   ) |>
-  kableExtra::row_spec(0, bold = TRUE) |>
-  kableExtra::kable_styling(full_width = FALSE)
+  kableExtra::row_spec(0, bold = TRUE)
+
+if (length(set_end_rows) > 0) {
+  out_tbl <- kableExtra::row_spec(out_tbl, set_end_rows, extra_latex_after = "\\addlinespace")
+}
+
+out_tbl |>
+  kableExtra::kable_styling(
+    full_width = FALSE,
+    latex_options = "scale_down"
+  )
