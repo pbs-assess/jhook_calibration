@@ -28,7 +28,7 @@ species <- c("north pacific spiny dogfish", "yelloweye rockfish", "quillback roc
 
 d <- get_all_survey_sets(ssid = c(48))
 saveRDS(d, "data-raw/comp_work_sets_allspecies.rds")
-unique(d$species_common_name)
+unique(d$species_common_name) #for species catch table
 
 d <- get_all_survey_sets(species = species, ssid = c(48))
 saveRDS(d, "data-raw/comp_work_sets.rds")
