@@ -250,6 +250,7 @@ saveRDS(tidy(mrandom, ran.pars = TRUE), paste0("output/calibration_coeff_model_"
 # not comparable
 AIC(m_2023)
 AIC(m_2004)
+AIC(d2model)
 AIC(m_2023)
 AIC(mrandom)
 
@@ -262,3 +263,16 @@ m_2023params <- paste0(round(exp(coef(m_2023)), 2)[1], " (", round(exp(tidy(m_20
 all2024 <- paste0(round(exp(coef(m_2024)), 2)[1], " (", round(exp(tidy(m_2024, ran.pars = TRUE)$conf.low), 2)[1], "-", round(exp(tidy(m_2024, ran.pars = TRUE)$conf.high), 2), ")")
 
 allyears <- paste0(round(exp(coef(mrandom)), 2)[1], " (", round(exp(tidy(mrandom, ran.pars = TRUE)$conf.low), 2)[1], "-", round(exp(tidy(mrandom, ran.pars = TRUE)$conf.high), 2), ")")
+
+# coefs_2004 <- tidy(m_2004, conf.int = TRUE) |> mutate(model = ) #, exponentiate = TRUE)
+# coefs_2023 <- tidy(m_2023, conf.int = TRUE) #, exponentiate = TRUE)
+# coefs_2024 <- tidy(m_2024, conf.int = TRUE) #, exponentiate = TRUE)
+# coefs_d2 <- tidy(d2model, conf.int = TRUE) #, exponentiate = TRUE)
+# coefs_allyears <- tidy(mrandom, conf.int = TRUE) #, exponentiate = TRUE)
+#
+# ggplot(coefs_exp, aes(x = estimate, y = reorder(term, estimate))) +
+#   geom_vline(xintercept = 1, linetype = "dashed", color = "grey50") +
+#   geom_errorbarh(aes(xmin = conf.low, xmax = conf.high), height = 0.2) +
+#   geom_point(size = 2.5) +
+#   labs(x = "Estimate", y = NULL) +
+#   theme_bw()
