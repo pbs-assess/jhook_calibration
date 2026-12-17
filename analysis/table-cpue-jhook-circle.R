@@ -117,7 +117,7 @@ sum_sex |>
     booktabs = TRUE,
     #align = "llllll",
     align = "c",
-    caption = "Comparison of Dogfish catches and CPUE per gear type on each comparative survey (Dogfish 2023 and HBLL INS N 2024).",
+    caption = "Comparison of catches and CPUE per gear type on paired comparative sets across years (SoG dogfish 2023 and HBLL INS N 2024). Counts are the number of sampled individuals, which can be lower than the total catch (Table \ref{tab:species-catch}). NAs denote sets with no catches of that species.",
     label = "model-configs"
   ) |>
   #kableExtra::column_spec(1, width = "6.5cm") |>
