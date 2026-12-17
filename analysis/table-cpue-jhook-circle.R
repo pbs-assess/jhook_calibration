@@ -1,16 +1,6 @@
-library(tidyverse)
-library(sf)
-library(ggplot2)
 library(here)
-library(sp)
-#pak::pak('pbs-assess/gfdata')
-library(gfdata)
 library(dplyr)
 library(tidyr)
-sf::sf_use_s2(FALSE)
-
-#sets <- readRDS("data-raw/jhook_sets_clean.rds")
-#samps <- readRDS("data-raw/jhook_samples_clean.rds")
 
 samps <- readRDS("data-raw/comp_work_samples.rds")
 sets <- readRDS( "data-raw/comp_work_sets.rds")
