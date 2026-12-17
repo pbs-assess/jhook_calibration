@@ -1,9 +1,8 @@
-library(tidyverse)
 library(sf)
 library(ggplot2)
 library(here)
 library(sp)
-#pak::pak('pbs-assess/gfdata')
+# pak::pak('pbs-assess/gfdata')
 library(gfdata)
 
 library(dplyr)
@@ -19,7 +18,7 @@ bc_coast <- st_crop(
 )
 
 sets <- readRDS("data-raw/sets_allinsidesurveys.rds")
-#pull out jhook sets
+# pull out jhook sets
 
 id_keep <- sets |>
   filter(hook_desc == "J-HOOK") |>
@@ -30,7 +29,19 @@ sets_jhook <- filter(sets, fishing_event_id %in% id_keep) |>
   filter(!year %in% c(1986, 1989))
 sort(unique(sets_jhook$year))
 
-#get location names
+sets_jhook |>
+  filter(species_common_name == "north pacific spiny dogfish") |>
+  distinct(fishing_event_id, .keep_all = TRUE) |>
+  distinct(year, grouping_desc) |>
+  print(n=100)
+
+sets_jhook |>
+  filter(species_common_name == "north pacific spiny dogfish") |>
+  distinct(fishing_event_id, .keep_all = TRUE) |>
+  distinct(year, grouping_desc, time_deployed) |>
+  print(n=100)
+
+# get location names
 # overlay data locations with polygons
 sites <- st_read("C:/Dogfish_GearComp_TechReport_2024/DogfishGearComp/data-raw", "dogfish_polygons_noproj2")
 plot(st_geometry(sites), col = "red")
@@ -53,18 +64,22 @@ p1
 p2 <- p1 +
   geom_sf(data = sites, aes(fill = site_legend), alpha = 0.5) +
   labs(fill = "Site Name") +
-  geom_sf_text(data = sites, aes(label = site_shortname), size = 5, nudge_x = 0.1,  # shift east
-               nudge_y = 0.1) +
+  geom_sf_text(
+    data = sites, aes(label = site_shortname), size = 5, nudge_x = 0.1, # shift east
+    nudge_y = 0.1
+  ) +
   scale_fill_grey()
+
 p2 <- p2 + geom_point(data = sets_jhook, aes(longitude, latitude, colour = as.factor(year)), size = 3) +
-  #scale_colour_manual(values = c("red", "black", "blue")) +
+  # scale_colour_manual(values = c("red", "black", "blue")) +
   guides(colour = guide_legend(title = "Year")) +
   theme(
     axis.text = element_text(size = 15),
-      axis.title = element_text(size = 15),
+    axis.title = element_text(size = 15),
     legend.title = element_text(size = 15),
-    legend.text = element_text (size = 15)
+    legend.text = element_text(size = 15)
   )
-p2
-ggsave("figures/dogfish-sites-surveyed.png", width = 8, height = 9)
 
+p2
+
+ggsave("figures/dogfish-sites-surveyed.png", width = 8, height = 9)
