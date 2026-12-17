@@ -1,47 +1,51 @@
-d <- readRDS("data-raw/jhook_sampsall_clean.rds")
+d <- readRDS("data-raw/comp_work_sets_allspecies.rds")
 
 glimpse(d)
 
+id_keep <- d |>
+  filter(hook_desc == "J-HOOK") |>
+  pull(fishing_event_id)
 
-d <- d |> dplyr::select(time_deployed, year, hook_desc, species_common_name, catch_count)
-
-count <- d |>
-  filter(catch_count >0) |>
-  mutate(catch_count = as.numeric(catch_count))
-
-count[is.na(count)]  <- " "
-
-count <- count  |>
-  #filter(sex == 2) |>
-  pivot_wider(
-    names_from = species_common_name,
-    values_from = (catch_count)
+d_clean <- filter(d, fishing_event_id %in% id_keep) |>
+  arrange(year, fishing_event_id, survey_abbrev) |>
+  filter(!year %in% c(1986, 1989, 2004)) |>
+  dplyr::select(time_deployed, year, hook_desc, species_common_name, catch_count) |>
+  filter(catch_count > 0) |>
+  mutate(
+    catch_count = as.numeric(catch_count),
+    species_common_name = str_to_title(species_common_name)
   )
 
-count <- data.frame(count)
-count[is.na(count)]  <- " "
+species_cols <- d_clean |>
+  distinct(species_common_name) |>
+  arrange(species_common_name) |>
+  pull(species_common_name)
 
-colnames(count)
+count_wide <- d_clean |>
+  pivot_wider(
+    id_cols = c(time_deployed, year, hook_desc),
+    names_from = species_common_name,
+    values_from = catch_count,
+    values_fn = sum,
+    values_fill = NA_real_
+  ) |>
+  arrange(time_deployed, hook_desc)
 
-count |>
-  #dplyr::select(tim, hook_desc, mean_1,min_1 ,max_1, mean_2 ,min_2 ,max_2,  mean,   min,   max)  |>
-  arrange(time_deployed, hook_desc ) |>
+# Convert NAs to blank spaces for display
+count_df <- data.frame(count_wide, check.names = FALSE)
+count_df[is.na(count_df)] <- " "
+
+# Build column headers dynamically without hardcoding species names
+header_cols <- c("Time set deployed", "Year", "Hook type", species_cols)
+
+count_df |>
   knitr::kable(
-    # format = "simple",
-    #"html",
     format = "latex",
-    col.names = c(
-      "Time set deployed", "Year", "Hook type", "Big Skate", "Copper Rockfish", "Fish eating star", "inanimate object", "Lingcod", "Longnose Skate", "Pacific Spiny Dogfish",  "Pacific Cod" ,"Pacific Halibut" ,"Pacific Sanddab",  "Petrale Sole", "Plainfin Midshipman",  "Quillback Rockfish",  "Sea Mouse",  "Sponges", "Spotted Ratfish",  "Sunflower Starfish", "Yelloweye Rockfish"),
+    col.names = header_cols,
     booktabs = TRUE,
-    #align = "llllll",
     align = "c",
     caption = "Total catch in pieces by set and hook type of all species encountered in the J-hook and circle hook comparative set in 2023 and 2024.",
     label = "model-configs"
   ) |>
-  #kableExtra::column_spec(1, width = "6.5cm") |>
-  #kableExtra::add_header_above(c(" " = 1, "Start" = c(5,6), "End" = c(7,8)))  |>
-  #kableExtra::column_spec(2:7, width = "4cm") |>
-  #kableExtra::column_spec(1:14, width = "4cm") |>
-  kableExtra::row_spec(0, bold = TRUE)  |>  # header styling
+  kableExtra::row_spec(0, bold = TRUE) |>
   kableExtra::kable_styling(full_width = FALSE)
-
