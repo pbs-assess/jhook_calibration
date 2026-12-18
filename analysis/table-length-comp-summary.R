@@ -1,13 +1,5 @@
 library(tidyverse)
-library(sf)
-library(ggplot2)
 library(here)
-library(sp)
-#pak::pak('pbs-assess/gfdata')
-library(gfdata)
-library(dplyr)
-library(tidyr)
-sf::sf_use_s2(FALSE)
 
 #sets <- readRDS("data-raw/jhook_sets_clean.rds")
 #samps <- readRDS("data-raw/jhook_samples_clean.rds")
@@ -84,7 +76,7 @@ lengths |>
     booktabs = TRUE,
     align = "c",
     caption = "Summary (mean, minimum, and maximum) length (cm) for Yelloweye Rockfish (fork length), Quillback Rockfish (fork length), and Pacific Spiny Dogfish (TL\\textsubscript{ext}), captured by J-hook and circle hook gear on 2023 and 2024 comparative survey.",
-    label = "model-configs"
+    label = "lengths"
   ) |>
   kableExtra::add_header_above(
     c(" " = 2, "Male" = 3, "Female" = 3, "All" = 3),
