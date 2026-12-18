@@ -1,9 +1,10 @@
 library(here)
 library(dplyr)
 library(tidyr)
+library(stringr)
 
 samps <- readRDS("data-raw/comp_work_samples.rds")
-sets <- readRDS( "data-raw/comp_work_sets.rds")
+sets <- readRDS("data-raw/comp_work_sets.rds")
 
 id_keep <- sets |>
   filter(hook_desc == "J-HOOK") |>
@@ -27,7 +28,7 @@ sets |>
 
 sets |>
   filter(species_common_name == "quillback rockfish") |>
-  group_by(year,hook_desc) |>
+  group_by(year, hook_desc) |>
   reframe(sum = sum(lglsp_hook_count))
 
 sets |>
@@ -47,33 +48,33 @@ samps |>
   reframe(sum = n())
 
 
-#table of hook count, catches males and females, and total catches
+# table of hook count, catches males and females, and total catches
 
 hooks <- sets |>
   filter(species_common_name == "quillback rockfish") |>
   group_by(hook_desc, year, species_common_name) |>
   reframe(hook_count = sum(lglsp_hook_count)) |>
   dplyr::select(-species_common_name) |>
-  mutate(Survey = ifelse(year == 2023, "Dogfish", "HBLL INS N"))
+  mutate(Survey = ifelse(year == 2023, "SoG dogfish", "HBLL INS N"))
 
-catch <- samps  |>
+catch <- samps |>
   group_by(hook_desc, year, species_common_name) |>
   reframe(catch_count = n())
 
-sex_catch <- samps  |>
+sex_catch <- samps |>
   group_by(hook_desc, year, species_common_name, sex) |>
   reframe(catch_count_sex = n())
 
 final_samps <- hooks |>
   left_join(catch) |>
   left_join(sex_catch) |>
-  mutate(cpue_sex = catch_count_sex / hook_count ) |>
+  mutate(cpue_sex = catch_count_sex / hook_count) |>
   mutate(cpue = catch_count / hook_count) |>
   rename(Year = year) |>
   ungroup()
 
 
-count <- final_samps  |>
+count <- final_samps |>
   dplyr::select(-cpue_sex) |>
   pivot_wider(
     names_from = sex,
@@ -91,30 +92,37 @@ cpue <- final_samps %>%
 sum_sex <- left_join(count, cpue)
 
 sum_sex <- sum_sex |>
-  mutate(Count_cpue = paste0(catch_count, " (", round(cpue,2), ")"),
-         Male_cpue = paste0(`1`, " (", round(malecpue,2), ")"),
-         Female_cpue = paste0(`2`, " (", round(femalecpue,2), ")"))
+  mutate(
+    Count_cpue = paste0(catch_count, " (", round(cpue, 2), ")"),
+    Male_cpue = paste0(`1`, " (", round(malecpue, 2), ")"),
+    Female_cpue = paste0(`2`, " (", round(femalecpue, 2), ")")
+  )
+
+zero <- tribble(
+  ~Year, ~Survey, ~hook_desc, ~species_common_name, ~Count_cpue, ~Male_cpue, ~Female_cpue,
+  2023L, "SoG dogfish", "J-hook", "Yelloweye Rockfish", NA, NA, NA,
+  2024L, "HBLL INS N", "J-hook", "Quillback Rockfish", NA, NA, NA
+)
 
 sum_sex |>
-  dplyr::select(Year, Survey, hook_desc, species_common_name, Count_cpue, Male_cpue, Female_cpue)  |>
-  arrange(Year, species_common_name ) |>
+  dplyr::select(Year, Survey, hook_desc, species_common_name, Count_cpue, Male_cpue, Female_cpue) |>
+  arrange(Year, species_common_name) |>
+  mutate(hook_desc = str_to_title(hook_desc)) |>
+  mutate(species_common_name = str_to_title(species_common_name)) |>
+  mutate(species_common_name = if_else(species_common_name == "North Pacific Spiny Dogfish",
+    "Pacific Spiny Dogfish", species_common_name
+  )) |>
+  bind_rows(zero) |>
   knitr::kable(
-    # format = "simple",
-    #"html",
     format = "latex",
     col.names = c(
-      "Year",  "Survey", "Hook type", "Species", "Count (CPUE)", "Male (CPUE)", "Female (CPUE)"),
+      "Year", "Survey", "Hook type", "Species", "Count (CPUE)", "Male (CPUE)", "Female (CPUE)"
+    ),
     booktabs = TRUE,
-    #align = "llllll",
+    # align = "llllll",
     align = "c",
     caption = "Comparison of catches and CPUE per gear type on paired comparative sets across years (SoG dogfish 2023 and HBLL INS N 2024). Counts are the number of sampled individuals, which can be lower than the total catch (Table \ref{tab:species-catch}). NAs denote sets with no catches of that species.",
-    label = "model-configs"
+    label = "cpue"
   ) |>
-  #kableExtra::column_spec(1, width = "6.5cm") |>
-  #kableExtra::add_header_above(c(" " = 1, "Start" = c(5,6), "End" = c(7,8)))  |>
-  #kableExtra::column_spec(2:7, width = "4cm") |>
-  #kableExtra::column_spec(1:14, width = "4cm") |>
-  kableExtra::row_spec(0, bold = TRUE)  |>  # header styling
+  kableExtra::row_spec(0, bold = TRUE) |> # header styling
   kableExtra::kable_styling(full_width = FALSE, stripe_color = "grey95")
-
-
