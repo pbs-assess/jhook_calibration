@@ -43,15 +43,15 @@ samps_clean <- d_clean |>
     sex_label = factor(sex, levels = c(1, 2))
   ) |>
   filter(
-    species_key %in% target_species,
+    species_key %in% species,
     !is.na(sex_label),
     !is.na(length)
   ) |>
   mutate(
     species_label = factor(
       species_key,
-      levels = target_species,
-      labels = species_labels[target_species]
+      levels = species,
+      labels = species_labels[species]
     ),
     hook_label = factor(hook_label, levels = c("J-hook", "Circle hook"))
   )
@@ -64,8 +64,8 @@ make_species_plot <- function(df_sp, sp_title) {
     df_sp,
     aes(x = hook_label, y = length, colour = hook_label, fill = hook_label)
   ) +
-    geom_jitter(width = 0.15, height = 0, alpha = 0.35, size = 1.6) +
-    geom_boxplot(width = 0.35, alpha = 0.45, colour = "black", outlier.shape = NA) +
+    geom_jitter(width = 0.55, height = 0, alpha = 0.35, size = 1.6) +
+    geom_boxplot(width = 0.55, alpha = 0.45, colour = "black", outlier.shape = NA) +
     stat_summary(
       fun = mean,
       geom = "point",
@@ -88,7 +88,8 @@ make_species_plot <- function(df_sp, sp_title) {
     ) +
     scale_colour_manual(values = hook_palette, guide = "none") +
     scale_fill_manual(values = hook_palette, guide = "none") +
-    scale_y_continuous(expand = expansion(mult = c(0.12, 0.08))) +
+    #scale_y_continuous(expand = expansion(mult = c(0, 1))) +
+    scale_y_continuous(expand = (mult = c(0.25, 0.15))) +
     labs(
       title = sp_title,
       x = NULL,
@@ -96,10 +97,10 @@ make_species_plot <- function(df_sp, sp_title) {
     ) +
     theme_classic(base_size = 13) +
     theme(
-      plot.title = element_text(face = "bold", size = 14, hjust = 0),
+      plot.title = element_text( size = 14, hjust = 0),
       plot.title.position = "plot",
       strip.background = element_rect(fill = "grey96", colour = NA),
-      strip.text = element_text(face = "bold", size = 12),
+      strip.text = element_text(size = 12),
       panel.grid.major.y = element_line(colour = "grey90", linewidth = 0.4),
       axis.text = element_text(size = 11),
       axis.title = element_text(size = 12)
@@ -124,4 +125,4 @@ fig2 <- cowplot::plot_grid(
 
 fig2
 
-ggsave("figures/length_boxplot.png", fig2, width = 5, height = 8, dpi = 300)
+ggsave("figures/length_boxplot.png", fig2, width = 5, height = 9, dpi = 300)
