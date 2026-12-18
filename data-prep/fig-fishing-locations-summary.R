@@ -25,12 +25,12 @@ id_keep <- sets |>
   pull(fishing_event_id)
 
 sets_jhook <- filter(sets, fishing_event_id %in% id_keep) |>
+  filter(species_common_name == "north pacific spiny dogfish") |>
   arrange(year, fishing_event_id, survey_abbrev) |>
   filter(!year %in% c(1986, 1989))
 sort(unique(sets_jhook$year))
 
 sets_jhook |>
-  filter(species_common_name == "north pacific spiny dogfish") |>
   distinct(fishing_event_id, .keep_all = TRUE) |>
   distinct(year, grouping_desc) |>
   print(n=100)
@@ -40,6 +40,8 @@ sets_jhook |>
   distinct(fishing_event_id, .keep_all = TRUE) |>
   distinct(year, grouping_desc, time_deployed) |>
   print(n=100)
+
+
 
 # get location names
 # overlay data locations with polygons
@@ -51,7 +53,7 @@ df <- data.frame(cbind(site_name, site_gis = c(
   "Oyster River", "Epsom Point", "Sinclair Bank", "Porlier Pass", "Cape Mudge", "French Creek",
   "Cape Lazo", "Entrance Island", "Hornby Island"
 ), site_shortname = c(
-  "AE", "AP", "GR", "HB", "SB", "OR", "EP", "SB", "PP", "CM", "FC",
+  "AE", "AP", "GR", "HB", "StB", "OR", "EP", "SB", "PP", "CM", "FC",
   "CL", "EI", "HI"
 )))
 df <- df |> mutate(site_legend = paste0(site_shortname, "-", site_gis))
@@ -61,18 +63,13 @@ p1 <- ggplot() +
   geom_sf(data = bc_coast, fill = "grey90", colour = "grey70") +
   theme_classic()
 p1
-p2 <- p1 +
-  geom_sf(data = sites, aes(fill = site_legend), alpha = 0.5) +
-  labs(fill = "Site Name") +
-  geom_sf_text(
-    data = sites, aes(label = site_shortname), size = 5, nudge_x = 0.1, # shift east
-    nudge_y = 0.1
-  ) +
-  scale_fill_grey()
 
-p2 <- p2 + geom_point(data = sets_jhook, aes(longitude, latitude, colour = as.factor(year)), size = 3) +
-  # scale_colour_manual(values = c("red", "black", "blue")) +
+p2 <- p1 + geom_point(data = sets_jhook, aes(longitude, latitude, colour = as.factor(year)),
+                      alpha = 0.5, size = 3 ) +
+  scale_colour_manual(values = c("#3E4A89FF", "#B4DE2CFF", "#26828EFF")) +
   guides(colour = guide_legend(title = "Year")) +
+  labs(x = "Longitude") +
+  labs(y = "Latitude") +
   theme(
     axis.text = element_text(size = 15),
     axis.title = element_text(size = 15),
@@ -81,5 +78,18 @@ p2 <- p2 + geom_point(data = sets_jhook, aes(longitude, latitude, colour = as.fa
   )
 
 p2
+
+p2 <- p2 +
+  #geom_sf(data = sites, aes(fill = site_legend), alpha = 0.5) +
+  geom_sf(data = sites,  alpha = 0.5, fill = NA) +
+  labs(colour = "Site Name") +
+  geom_sf_text(
+    #data = sites, aes(label = site_gis ), size = 5, nudge_x = 0.1, nudge_y = 0.1 # shift east
+    data = sites, aes(label = site_gis), size = 3, nudge_y = -0.008 # shift east
+  ) +
+  scale_fill_grey()
+
+p2
+
 
 ggsave("figures/dogfish-sites-surveyed.png", width = 8, height = 9)
