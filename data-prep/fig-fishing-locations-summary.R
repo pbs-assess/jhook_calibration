@@ -1,24 +1,26 @@
-library(sf)
 library(ggplot2)
 library(here)
-library(sp)
-# pak::pak('pbs-assess/gfdata')
-library(gfdata)
-
-library(dplyr)
-library(tidyr)
+#install.packages("bcmaps")
+library(bcmaps)
+library(tidyverse)
+library(sf)
 sf::sf_use_s2(FALSE)
-
-
-map_data <- rnaturalearth::ne_countries(scale = "large", returnclass = "sf")
-
-bc_coast <- st_crop(
-  map_data,
-  c(xmin = -125.5, ymin = 48.9, xmax = -123, ymax = 50.5)
-)
+packageVersion("bcmaps")
 
 sets <- readRDS("data-raw/sets_allinsidesurveys.rds")
 # pull out jhook sets
+
+available_layers() #bcmaps
+bc <- bc_bound_hres()
+plot(st_geometry(bc))
+bc #projection issue
+bc <- st_transform(bc, crs = 4326)
+
+bc_coast_cr <- st_crop(bc,
+                        xmin = -125.5,
+                        xmax = -122.8,
+                        ymin = 48.8,
+                        ymax = 50.3)
 
 id_keep <- sets |>
   filter(hook_desc == "J-HOOK") |>
@@ -46,7 +48,6 @@ sets_jhook |>
 # get location names
 # overlay data locations with polygons
 sites <- st_read("C:/Dogfish_GearComp_TechReport_2024/DogfishGearComp/data-raw", "dogfish_polygons_noproj2")
-plot(st_geometry(sites), col = "red")
 site_name <- unique(sites$site_name)
 df <- data.frame(cbind(site_name, site_gis = c(
   "Ajax Exeter", "Active Pass", "Grants Reef", "Halibut Bank", "Sturgeon Bank",
@@ -60,7 +61,7 @@ df <- df |> mutate(site_legend = paste0(site_shortname, "-", site_gis))
 sites <- left_join(sites, df)
 
 p1 <- ggplot() +
-  geom_sf(data = bc_coast, fill = "grey90", colour = "grey70") +
+  geom_sf(data = bc_coast_cr, fill = "grey90", colour = "grey70") +
   theme_classic()
 p1
 
@@ -87,7 +88,8 @@ p2 <- p2 +
     #data = sites, aes(label = site_gis ), size = 5, nudge_x = 0.1, nudge_y = 0.1 # shift east
     data = sites, aes(label = site_gis), size = 3, nudge_y = -0.008 # shift east
   ) +
-  scale_fill_grey()
+  scale_fill_grey() +
+  theme(plot.margin=unit(c(-0.2,-0.2,-0.2,0), "null"))
 
 p2
 
