@@ -16,3 +16,5 @@ data-prep/*.rds
 output/*.rds
 .png
 figures/*.png
+figures/*.pdf
+figures/*.jpg
