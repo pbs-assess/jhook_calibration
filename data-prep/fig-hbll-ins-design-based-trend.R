@@ -17,20 +17,32 @@ d <- readRDS("data-raw/sets_allinsidesurveys.rds") |>
     species_label = str_to_title(species_common_name)
   )
 
+# dog <- readRDS("data-raw/sets_allinsidesurveys.rds") |>
+#   filter(survey_abbrev %in% c("DOG")) |>
+#   group_by(year, survey_abbrev, species_common_name) |>
+#   summarise(
+#     catch_count = sum(catch_count, na.rm = TRUE),
+#     hook = sum(lglsp_hook_count, na.rm = TRUE),
+#     .groups = "drop"
+#   ) |>
+#   mutate(
+#     cpue = if_else(hook > 0, catch_count / hook, 0),
+#     species_label = str_to_title(species_common_name)
+#   ) #this is chaotic and nuanced
+
+
 survey_palette <- c(
   "HBLL INS S" = "#0072B2",
   "HBLL INS N" = "#D55E00"
 )
 
-gg <- ggplot(
-  d,
-  aes(
-    x = year,
-    y = cpue,
-    colour = survey_abbrev,
-    group = survey_abbrev
-  )
-) +
+gg <- ggplot (data = d,
+              aes(
+                year,
+                cpue,
+                colour = survey_abbrev,
+                group = survey_abbrev
+              )) +
   geom_line(linewidth = 1.1, alpha = 0.9) +
   geom_point(size = 2.2, alpha = 0.95) +
   facet_wrap(~species_label, scales = "free_y", ncol = 4) +
